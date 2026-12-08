@@ -137,6 +137,14 @@
       "lng": 22.802585,
       "name": "Κυλικείο",
       "cat": "food"
+    },
+    {
+      "id": "filippos-i81",
+      "lat": 40.657818,
+      "lng": 22.803026,
+      "name": "Φίλιππος",
+      "cat": "hall",
+      "accessible": true
     }
   ]
 }

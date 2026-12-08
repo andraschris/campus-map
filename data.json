@@ -30,6 +30,13 @@
       "tags": "Lab, Computers",
       "lat": 40.655463,
       "lng": 22.803385
+    },
+    {
+      "id": "aithoysa-43-th9",
+      "name": "Αίθουσα 43",
+      "cat": "hall",
+      "lat": 40.655506,
+      "lng": 22.80313
     }
   ]
 }

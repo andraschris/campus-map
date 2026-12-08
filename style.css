@@ -1,0 +1,76 @@
+/* Χάρτης Πανεπιστημιούπολης – κοινά στυλ (χρήστης + διαχείριση) */
+:root{--blue:#0f3d5e;--acc:#f08a24;--bg:#fff;--ink:#14202b;--mute:#5b6b78;--line:#e2e7ec;--soft:#eef2f5;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:16px/1.45 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+#map{position:fixed;inset:0;z-index:1;background:#dfe6ea}
+.leaflet-top{top:calc(var(--st) + 150px)}
+
+/* πάνω μπάρα */
+.top{position:fixed;z-index:500;top:0;left:0;right:0;padding:calc(var(--st) + 10px) 10px 10px;background:linear-gradient(var(--blue) 75%,transparent)}
+.top h1{margin:0 4px 8px;color:#fff;font-size:clamp(16px,4.4vw,19px);font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px;line-height:1.2}
+.top h1 small{flex:none;font-size:12px;font-weight:800;background:var(--acc);color:#fff;padding:3px 9px;border-radius:99px}
+.row{display:flex;gap:6px}
+.row input{flex:1;height:46px;border:0;border-radius:12px;padding:0 14px;font-size:16px;background:#fff;box-shadow:0 2px 8px #0003}
+.iconbtn{flex:none;height:46px;min-width:46px;border:0;border-radius:12px;background:#fff;box-shadow:0 2px 8px #0003;font-weight:800;padding:0 12px;cursor:pointer;color:var(--blue)}
+.iconbtn.on{background:var(--acc);color:#fff}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:0;border-radius:99px;padding:8px 13px;background:#fff;font-size:14px;font-weight:700;box-shadow:0 1px 4px #0002;cursor:pointer}
+.chip.on{background:var(--acc);color:#fff}
+
+/* συρτάρι κάτω (κινητό) / πλαϊνό (οθόνη) */
+.sheet{position:fixed;z-index:600;left:0;right:0;bottom:0;height:var(--h,42vh);max-height:calc(100% - var(--st) - 150px);background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0003;display:flex;flex-direction:column;padding-bottom:var(--sb);transition:height .25s}
+.sheet.small{--h:120px}.sheet.big{--h:78vh}
+@media(min-width:820px){.sheet,.sheet.small,.sheet.big{left:12px;bottom:12px;top:calc(var(--st) + 150px);height:auto;max-height:none;width:390px;border-radius:18px}
+  .grip{display:none}.leaflet-top{top:var(--st)}}
+.grip{flex:none;border:0;background:none;padding:8px 0 6px;cursor:pointer;width:100%}
+.grip::before{content:"";display:block;width:42px;height:5px;border-radius:9px;background:#cfd7de;margin:auto}
+.sheet-body{overflow:auto;padding:2px 14px 14px;-webkit-overflow-scrolling:touch;flex:1}
+.count{font-size:13px;color:var(--mute);margin:0 4px 4px}
+.item{display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.item:last-child{border:0}
+.item b{display:block;line-height:1.25}.item span{color:var(--mute);font-size:14px}
+.item em{margin-left:auto;flex:none;font-style:normal;font-size:13px;font-weight:800;color:var(--blue);white-space:nowrap}
+.dot{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px}
+.empty{color:var(--mute);padding:10px 4px}
+
+/* κάρτα σημείου */
+.back{border:0;background:none;color:var(--blue);font-weight:800;padding:6px 0;cursor:pointer;min-height:40px}
+.cat{font-size:13px;font-weight:800}
+.card h2{margin:4px 0 2px;font-size:clamp(20px,5.5vw,24px);line-height:1.15}
+.meta{color:var(--mute);font-size:14px}
+.card p{margin:8px 0 12px;white-space:pre-line}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btn{color:var(--ink);min-height:46px;border:0;border-radius:12px;padding:10px 12px;font-weight:800;cursor:pointer;background:var(--soft);text-decoration:none;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;font-size:15px;line-height:1.2}
+.btn.wide{grid-column:1/-1}
+.btn.main{background:var(--acc);color:#fff;font-size:17px}
+.btn.dark{background:var(--blue);color:#fff}
+.btn.red{background:#fde8e8;color:#b42318}
+.btn:focus-visible,.chip:focus-visible,.iconbtn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.item:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.nav{display:flex;align-items:center;gap:14px;background:var(--blue);color:#fff;border-radius:14px;padding:12px 14px;margin:4px 0 10px}
+.arrow{flex:none;width:54px;height:54px;border-radius:50%;background:#ffffff26;display:grid;place-items:center;transition:transform .4s;font-size:24px;font-weight:800}
+.nav strong{font-size:26px;display:block;line-height:1.1}
+.small-note{font-size:13px;color:var(--mute);margin-top:10px}
+
+/* πινέζες */
+.pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 6px #0006;display:grid;place-items:center}
+.pin i{transform:rotate(45deg);color:#fff;font-style:normal;font-weight:800;font-size:12px}
+.pin.sel{box-shadow:0 0 0 4px var(--acc),0 2px 6px #0006}
+.me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px #1a73e855}
+.leaflet-tooltip.lbl{background:#fff;border:0;border-radius:6px;padding:2px 6px;font:700 12px Manrope,system-ui,sans-serif;box-shadow:0 1px 4px #0003}
+
+/* διάλογοι, μηνύματα */
+dialog{border:0;border-radius:16px;padding:18px;width:min(460px,94vw);max-height:90vh;overflow:auto;box-shadow:0 10px 40px #0005}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 4px;font-size:20px}
+dialog label{display:block;font-size:14px;font-weight:700;margin:10px 0 4px}
+dialog input,dialog select,dialog textarea{width:100%;font-size:16px;padding:10px;border:1px solid #cfd7de;border-radius:10px;background:#fff}
+dialog .check{display:flex;gap:8px;align-items:center;font-weight:700;margin-top:12px}
+dialog .check input{width:22px;height:22px}
+.hint{position:fixed;z-index:700;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--blue);color:#fff;padding:12px 16px;border-radius:12px;font-weight:700;display:none;text-align:center;max-width:90vw}
+.toast{position:fixed;z-index:900;left:50%;bottom:calc(var(--sb) + 24px);transform:translateX(-50%);background:#14202b;color:#fff;padding:10px 16px;border-radius:10px;display:none;max-width:92vw;text-align:center}
+.status{font-size:13px;font-weight:700;color:#fff;opacity:.9;margin:6px 4px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

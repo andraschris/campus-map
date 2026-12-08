@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Διαχείριση χάρτη</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f3d5e">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.leaflet-top{top:calc(var(--st) + 168px)}
+@media(min-width:820px){.sheet,.sheet.small,.sheet.big{top:calc(var(--st) + 168px)}.leaflet-top{top:var(--st)}}
+.tools{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
+.tools .iconbtn{height:42px;font-size:14px}
+.tools .iconbtn.pri{background:var(--acc);color:#fff}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<header class="top">
+  <h1><span id="orgName">Διαχείριση χάρτη</span><small>Διαχείριση</small></h1>
+  <div class="row"><input id="q" type="search" placeholder="Αναζήτηση στα σημεία…" autocomplete="off" aria-label="Αναζήτηση"></div>
+  <div class="tools">
+    <button class="iconbtn pri" id="addHere">+ Στη θέση μου</button>
+    <button class="iconbtn pri" id="addTap">+ Σημείο στον χάρτη</button>
+    <button class="iconbtn" id="settingsBtn">Ρυθμίσεις</button>
+    <a class="iconbtn" href="./" target="_blank" rel="noopener" style="display:flex;align-items:center;text-decoration:none">Προβολή χρήστη</a>
+  </div>
+  <div class="status" id="status">Σύνδεση…</div>
+</header>
+
+<section class="sheet" id="sheetBox">
+  <button class="grip" id="grip" aria-label="Μεγάλωμα / μίκρεμα λίστας"></button>
+  <div class="sheet-body" id="sheet"></div>
+</section>
+<div class="hint" id="hint">Πατήστε στο σημείο του χάρτη<br><button class="btn" id="cancelTap" style="margin:10px auto 0;min-height:38px">Άκυρο</button></div>
+<div class="toast" id="toast" role="status"></div>
+
+<!-- Σύνδεση με GitHub -->
+<dialog id="loginDlg">
+  <form id="loginForm">
+    <h2>Σύνδεση διαχειριστή</h2>
+    <p class="meta">Τα σημεία αποθηκεύονται στο αρχείο <b>data.json</b> του repository σας στο GitHub και εμφανίζονται στους χρήστες σε περίπου ένα λεπτό.</p>
+    <label for="gOwner">Λογαριασμός GitHub</label><input id="gOwner" required autocomplete="off">
+    <label for="gRepo">Repository</label><input id="gRepo" required autocomplete="off">
+    <label for="gBranch">Branch</label><input id="gBranch" value="main" required autocomplete="off">
+    <label for="gToken">Κλειδί πρόσβασης (fine-grained token)</label><input id="gToken" type="password" required autocomplete="off">
+    <p class="small-note">Το κλειδί αποθηκεύεται μόνο σε αυτή τη συσκευή. Φτιάξτε το στο GitHub: Settings → Developer settings → Fine-grained tokens, μόνο για αυτό το repository, με δικαίωμα «Contents: Read and write».</p>
+    <div class="btns"><button class="btn dark wide" type="submit">Σύνδεση</button></div>
+  </form>
+</dialog>
+
+<!-- Σημείο -->
+<dialog id="dlg">
+  <form id="form">
+    <h2 id="dlgTitle">Νέο σημείο</h2>
+    <label for="fName">Όνομα *</label><input id="fName" required maxlength="90">
+    <label for="fCat">Κατηγορία</label><select id="fCat"></select>
+    <label for="fWhere">Κτίριο / όροφος / αίθουσα</label><input id="fWhere" placeholder="π.χ. Κτίριο Β, 1ος όροφος, Β104" maxlength="120">
+    <label for="fHours">Ωράριο</label><input id="fHours" placeholder="π.χ. Δευ–Παρ 09:00–15:00" maxlength="80">
+    <label for="fDesc">Περιγραφή – οδηγίες πρόσβασης</label><textarea id="fDesc" rows="3" maxlength="600"></textarea>
+    <label for="fTags">Λέξεις αναζήτησης</label><input id="fTags" placeholder="π.χ. υπολογιστές, ΗΥ, lab" maxlength="160">
+    <label class="check"><input type="checkbox" id="fAcc"> Προσβάσιμο σε άτομα με αναπηρία</label>
+    <div class="btns"><button class="btn" type="button" id="cancelBtn">Άκυρο</button><button class="btn dark" type="submit">Αποθήκευση</button></div>
+  </form>
+</dialog>
+
+<!-- Ρυθμίσεις -->
+<dialog id="setDlg">
+  <form id="setForm">
+    <h2>Ρυθμίσεις χάρτη</h2>
+    <label for="sName">Τίτλος (φαίνεται στους χρήστες)</label><input id="sName" required maxlength="80">
+    <label class="check"><input type="checkbox" id="sCenter"> Αρχική θέση χάρτη = ό,τι βλέπω τώρα</label>
+    <div class="btns"><button class="btn" type="button" id="setCancel">Άκυρο</button><button class="btn dark" type="submit">Αποθήκευση</button>
+      <button class="btn red wide" type="button" id="logoutBtn">Αποσύνδεση από αυτή τη συσκευή</button></div>
+  </form>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const { CATS, DATA_FILE, $, esc, ls, toast, norm, normalize, newId, makeMap, icon, meIcon } = CM;
+const KEY = "campusmap.admin.v1";
+
+let gh = ls.get(KEY), sha = null, data = null, map = null, layer = null, selected = null, editId = null, pending = null, adding = false;
+
+/* ---------- GitHub ---------- */
+const b64e = s => { const b = new TextEncoder().encode(s); let x = ""; for (let i = 0; i < b.length; i += 0x8000) x += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(x); };
+const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
+const api = (path, opt = {}) => fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/${path}`, {
+  ...opt, headers: { Authorization: "Bearer " + gh.token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opt.headers || {}) } });
+
+async function pull() {
+  const r = await api(`${DATA_FILE}?ref=${encodeURIComponent(gh.branch)}&t=${Date.now()}`, { cache: "no-store" });
+  if (r.status === 404) { sha = null; return normalize({ places: [] }); }
+  if (r.status === 401 || r.status === 403) throw new Error("auth");
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json(); sha = j.sha; return normalize(JSON.parse(b64d(j.content)));
+}
+
+let chain = Promise.resolve();
+function push(msg) {           // οι αποθηκεύσεις γίνονται μία-μία, με τη σειρά
+  chain = chain.then(() => doPush(msg, true)).catch(() => {});
+  return chain;
+}
+async function doPush(msg, retry) {
+  setStatus("Αποθήκευση…");
+  const body = { message: msg, branch: gh.branch, content: b64e(JSON.stringify({ settings: data.settings, places: data.places }, null, 2) + "\n") };
+  if (sha) body.sha = sha;
+  const r = await api(DATA_FILE, { method: "PUT", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+  if (r.ok) { sha = (await r.json()).content.sha; setStatus("✓ Αποθηκεύτηκε · οι χρήστες θα το δουν σε ~1 λεπτό"); return; }
+  if ((r.status === 409 || r.status === 422) && retry) {   // άλλαξε από άλλη συσκευή: φέρνω το τρέχον sha και ξαναδοκιμάζω
+    try { await pull(); } catch (e) {} return doPush(msg, false);
+  }
+  setStatus("✗ Η αποθήκευση απέτυχε (" + r.status + ")"); toast(r.status === 401 || r.status === 403 ? "Το κλειδί δεν έχει δικαίωμα εγγραφής" : "Η αποθήκευση απέτυχε. Ελέγξτε τη σύνδεση.", 4500);
+}
+const setStatus = t => $("#status").textContent = t;
+
+/* ---------- εμφάνιση ---------- */
+const visible = () => { const q = norm($("#q").value.trim());
+  return data.places.filter(p => !q || norm([p.name, p.where, p.desc, p.tags, CATS[p.cat].label].join(" ")).includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name, "el")); };
+
+function drawMarkers() {
+  layer.clearLayers();
+  for (const p of visible()) {
+    const sel = selected && selected.id === p.id;
+    const m = L.marker([p.lat, p.lng], { icon: icon(p, sel), draggable: true, zIndexOffset: sel ? 1000 : 0 }).addTo(layer);
+    m.bindTooltip(p.name, { className: "lbl", direction: "top", offset: [0, -30] });
+    m.on("click", () => select(p.id));
+    m.on("dragend", e => { const ll = e.target.getLatLng(); p.lat = +ll.lat.toFixed(6); p.lng = +ll.lng.toFixed(6); push("Μετακίνηση: " + p.name); toast("Νέα θέση για «" + p.name + "»"); });
+  }
+}
+function render() {
+  if (selected) {
+    const p = selected, c = CATS[p.cat];
+    $("#sheet").innerHTML = `<div class="card"><button class="back" id="backBtn">← Όλα τα σημεία</button>
+      <div class="cat" style="color:${c.c}">${esc(c.label)}</div><h2>${esc(p.name)}</h2>
+      ${p.where ? `<div class="meta">${esc(p.where)}</div>` : ""}${p.hours ? `<div class="meta">Ωράριο: ${esc(p.hours)}</div>` : ""}
+      ${p.accessible ? `<div class="meta">♿ Προσβάσιμο</div>` : ""}${p.desc ? `<p>${esc(p.desc)}</p>` : ""}
+      <div class="btns"><button class="btn dark" id="editBtn">Επεξεργασία</button><button class="btn red" id="delBtn">Διαγραφή</button>
+      <button class="btn wide" id="hereBtn">Μεταφορά στη θέση μου (GPS)</button>
+      <a class="btn wide" href="./#${encodeURIComponent(p.id)}" target="_blank" rel="noopener">Όπως το βλέπει ο χρήστης</a></div>
+      <p class="small-note">Για να το μετακινήσετε, σύρετε την πινέζα του στον χάρτη. Σύνδεσμος για QR code: ${esc(location.origin + location.pathname.replace(/admin\.html$/, ""))}#${esc(p.id)}</p></div>`;
+  } else {
+    const v = visible();
+    $("#sheet").innerHTML = `<div class="count">${data.places.length} σημεία</div>` + (v.length ? v.map(p => { const c = CATS[p.cat];
+      return `<div class="item" data-id="${esc(p.id)}" tabindex="0" role="button"><div class="dot" style="background:${c.c}">${c.i}</div><div><b>${esc(p.name)}</b><span>${esc(p.where || c.label)}</span></div></div>`; }).join("")
+      : `<p class="empty">${data.places.length ? "Κανένα αποτέλεσμα." : "Δεν υπάρχουν σημεία ακόμη. Σταθείτε στην είσοδο ενός κτιρίου και πατήστε «+ Στη θέση μου», ή πατήστε «+ Σημείο στον χάρτη»."}</p>`);
+  }
+}
+const refresh = () => { drawMarkers(); render(); };
+function select(id) { selected = data.places.find(p => p.id === id) || null; if (selected) map.panTo([selected.lat, selected.lng]); refresh(); $("#sheet").scrollTop = 0; }
+
+/* ---------- φόρμα σημείου ---------- */
+$("#fCat").innerHTML = Object.entries(CATS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+function openForm(p) {
+  editId = p ? p.id : null; $("#dlgTitle").textContent = p ? "Επεξεργασία σημείου" : "Νέο σημείο";
+  $("#fName").value = p?.name || ""; $("#fCat").value = p?.cat || "building"; $("#fWhere").value = p?.where || "";
+  $("#fHours").value = p?.hours || ""; $("#fDesc").value = p?.desc || ""; $("#fTags").value = p?.tags || ""; $("#fAcc").checked = !!p?.accessible;
+  $("#dlg").showModal();
+}
+$("#cancelBtn").addEventListener("click", () => { $("#dlg").close(); pending = null; });
+$("#form").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = { name: $("#fName").value.trim(), cat: $("#fCat").value, where: $("#fWhere").value.trim(), hours: $("#fHours").value.trim(),
+              desc: $("#fDesc").value.trim(), tags: $("#fTags").value.trim(), accessible: $("#fAcc").checked };
+  if (!f.name) return;
+  for (const k of ["where", "hours", "desc", "tags"]) if (!f[k]) delete f[k];
+  if (!f.accessible) delete f.accessible;
+  if (editId) { const p = data.places.find(x => x.id === editId); for (const k of ["where", "hours", "desc", "tags", "accessible"]) delete p[k]; Object.assign(p, f); push("Επεξεργασία: " + f.name); }
+  else if (pending) { const p = { id: newId(f.name), ...f, lat: +pending.lat.toFixed(6), lng: +pending.lng.toFixed(6) }; data.places.push(p); selected = p; push("Νέο σημείο: " + f.name); }
+  pending = null; $("#dlg").close(); refresh();
+});
+
+/* ---------- προσθήκη ---------- */
+function startTap() { adding = true; $("#hint").style.display = "block"; map.getContainer().style.cursor = "crosshair"; }
+function endTap() { adding = false; $("#hint").style.display = "none"; map.getContainer().style.cursor = ""; }
+$("#addTap").addEventListener("click", startTap);
+$("#cancelTap").addEventListener("click", endTap);
+function gps(cb) {
+  if (!("geolocation" in navigator)) return toast("Η συσκευή δεν υποστηρίζει εντοπισμό θέσης");
+  toast("Εντοπισμός θέσης…", 8000);
+  navigator.geolocation.getCurrentPosition(pos => {
+    const acc = Math.round(pos.coords.accuracy);
+    toast(acc > 25 ? `Ακρίβεια ±${acc} μ. – ελέγξτε τη θέση και σύρετε την πινέζα αν χρειάζεται` : `Ακρίβεια ±${acc} μ.`, 4000);
+    cb(L.latLng(pos.coords.latitude, pos.coords.longitude));
+  }, err => toast(err.code === 1 ? "Επιτρέψτε την πρόσβαση στην τοποθεσία" : "Δεν βρέθηκε η θέση σας", 4000),
+  { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+let meMarker = null;
+const showMe = ll => { if (meMarker) meMarker.setLatLng(ll); else meMarker = L.marker(ll, { icon: meIcon(), interactive: false }).addTo(map); map.setView(ll, Math.max(map.getZoom(), 18)); };
+$("#addHere").addEventListener("click", () => gps(ll => { showMe(ll); pending = ll; openForm(null); }));
+
+/* ---------- ρυθμίσεις ---------- */
+$("#settingsBtn").addEventListener("click", () => { $("#sName").value = data.settings.name; $("#sCenter").checked = false; $("#setDlg").showModal(); });
+$("#setCancel").addEventListener("click", () => $("#setDlg").close());
+$("#setForm").addEventListener("submit", e => {
+  e.preventDefault(); data.settings.name = $("#sName").value.trim() || data.settings.name;
+  if ($("#sCenter").checked) { const c = map.getCenter(); data.settings.center = [+c.lat.toFixed(6), +c.lng.toFixed(6)]; data.settings.zoom = map.getZoom(); data.settings.fixedView = true; }
+  $("#orgName").textContent = data.settings.name; $("#setDlg").close(); push("Ρυθμίσεις χάρτη");
+});
+$("#logoutBtn").addEventListener("click", () => { ls.del(KEY); location.reload(); });
+
+/* ---------- λίστα / κάρτα ---------- */
+$("#q").addEventListener("input", () => { selected = null; refresh(); });
+$("#grip").addEventListener("click", () => { const s = $("#sheetBox");
+  if (s.classList.contains("small")) s.classList.remove("small"); else if (s.classList.contains("big")) s.classList.replace("big", "small"); else s.classList.add("big"); });
+$("#sheet").addEventListener("click", e => {
+  const it = e.target.closest(".item"); if (it) return select(it.dataset.id);
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "backBtn") { selected = null; refresh(); }
+  if (b.id === "editBtn") openForm(selected);
+  if (b.id === "hereBtn") gps(ll => { showMe(ll); selected.lat = +ll.lat.toFixed(6); selected.lng = +ll.lng.toFixed(6); push("Μετακίνηση: " + selected.name); refresh(); });
+  if (b.id === "delBtn") {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Σίγουρα; Πατήστε ξανά"; return; }
+    const name = selected.name; data.places = data.places.filter(p => p.id !== selected.id); selected = null; push("Διαγραφή: " + name); refresh(); toast("Διαγράφηκε το «" + name + "»");
+  }
+});
+$("#sheet").addEventListener("keydown", e => { const it = e.target.closest(".item"); if (it && e.key === "Enter") select(it.dataset.id); });
+
+/* ---------- εκκίνηση ---------- */
+async function start() {
+  try { data = await pull(); }
+  catch (e) {
+    if (e.message === "auth") { ls.del(KEY); toast("Το κλειδί δεν ισχύει ή δεν έχει πρόσβαση στο repository", 5000); return login(); }
+    setStatus("✗ Δεν ήταν δυνατή η σύνδεση με το GitHub"); data = normalize({ places: [] });
+  }
+  $("#orgName").textContent = data.settings.name;
+  if (!map) {
+    map = makeMap(data.settings); layer = L.layerGroup().addTo(map);
+    map.on("click", e => { if (!adding) return; endTap(); pending = e.latlng; openForm(null); });
+    if (data.places.length > 1 && !data.settings.fixedView) map.fitBounds(L.latLngBounds(data.places.map(p => [p.lat, p.lng])).pad(.15));
+  }
+  if (sha !== null || data.places.length) setStatus(`Συνδεδεμένος: ${gh.owner}/${gh.repo}`);
+  else setStatus(`Συνδεδεμένος: ${gh.owner}/${gh.repo} · το data.json θα δημιουργηθεί με το πρώτο σημείο`);
+  refresh();
+}
+function login() {
+  const guess = location.hostname.endsWith(".github.io") ? { owner: location.hostname.split(".")[0], repo: location.pathname.split("/")[1] || "" } : {};
+  $("#gOwner").value = gh?.owner || guess.owner || ""; $("#gRepo").value = gh?.repo || guess.repo || ""; $("#gBranch").value = gh?.branch || "main";
+  $("#loginDlg").showModal();
+}
+$("#loginDlg").addEventListener("cancel", e => e.preventDefault());
+$("#loginForm").addEventListener("submit", e => {
+  e.preventDefault();
+  gh = { owner: $("#gOwner").value.trim(), repo: $("#gRepo").value.trim(), branch: $("#gBranch").value.trim() || "main", token: $("#gToken").value.trim() };
+  ls.set(KEY, gh); $("#loginDlg").close(); start();
+});
+gh && gh.token ? start() : login();
+}
+</script>
+</body>
+</html>

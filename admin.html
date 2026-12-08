@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="style.css">
 <style>
 .leaflet-top{top:calc(var(--st) + 168px)}
+.hint small{font-weight:500;opacity:.85}
 @media(min-width:820px){.sheet,.sheet.small,.sheet.big{top:calc(var(--st) + 168px)}.leaflet-top{top:var(--st)}}
 .tools{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
 .tools .iconbtn{height:42px;font-size:14px}
@@ -41,7 +42,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
   <button class="grip" id="grip" aria-label="Μεγάλωμα / μίκρεμα λίστας"></button>
   <div class="sheet-body" id="sheet"></div>
 </section>
-<div class="hint" id="hint">Πατήστε στο σημείο του χάρτη<br><button class="btn" id="cancelTap" style="margin:10px auto 0;min-height:38px">Άκυρο</button></div>
+<div class="hint" id="hint"></div>
 <div class="toast" id="toast" role="status"></div>
 
 <!-- Σύνδεση με GitHub -->
@@ -101,7 +102,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
 <script src="common.js"></script>
 <script>
 {
-const { CATS, DATA_FILE, $, esc, ls, toast, norm, normalize, newId, makeMap, icon, meIcon } = CM;
+const { CATS, DATA_FILE, $, esc, ls, toast, norm, normalize, newId, makeMap, icon, tipOffset, meIcon, Smoother, sheetDrag } = CM;
 const KEY = "campusmap.admin.v1";
 const EN = ["name", "where", "hours", "desc"];
 
@@ -174,10 +175,11 @@ const visible = () => { const q = norm($("#q").value.trim());
 
 function drawMarkers() {
   layer.clearLayers();
+  const z = Math.round(map.getZoom());
   for (const p of visible()) {
     const sel = selected && selected.id === p.id;
-    const m = L.marker([p.lat, p.lng], { icon: icon(p, sel), draggable: true, zIndexOffset: sel ? 1000 : 0 }).addTo(layer);
-    m.bindTooltip(p.name, { className: "lbl", direction: "top", offset: [0, -30] });
+    const m = L.marker([p.lat, p.lng], { icon: icon(p, sel, z), draggable: true, zIndexOffset: sel ? 1000 : 0 }).addTo(layer);
+    m.bindTooltip(p.name, { className: "lbl", direction: "top", offset: tipOffset(z, sel), permanent: sel || z >= 20 });
     m.on("click", () => select(p.id));
     m.on("dragend", e => { const ll = e.target.getLatLng(); p.lat = +ll.lat.toFixed(6); p.lng = +ll.lng.toFixed(6); push("Μετακίνηση: " + p.name); toast("Νέα θέση για «" + p.name + "»"); });
   }
@@ -205,7 +207,7 @@ function render() {
   }
 }
 const refresh = () => { drawMarkers(); render(); };
-function select(id) { selected = data.places.find(p => p.id === id) || null; if (selected) map.panTo([selected.lat, selected.lng]); refresh(); $("#sheet").scrollTop = 0; }
+function select(id) { selected = data.places.find(p => p.id === id) || null; if (selected) map.setView([selected.lat, selected.lng], Math.max(map.getZoom(), 19)); refresh(); $("#sheet").scrollTop = 0; }
 
 /* ---------- φόρμα σημείου ---------- */
 $("#fCat").innerHTML = Object.entries(CATS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
@@ -264,23 +266,35 @@ $("#form").addEventListener("submit", e => {
 });
 
 /* ---------- προσθήκη ---------- */
-function startTap() { adding = true; $("#hint").style.display = "block"; map.getContainer().style.cursor = "crosshair"; }
+function startTap() { adding = true; $("#hint").innerHTML = 'Πατήστε στο σημείο του χάρτη<br><small>Μεγεθύνετε πρώτα για ακρίβεια</small><br><button class="btn" id="cancelTap" style="margin:10px auto 0;min-height:38px">Άκυρο</button>'; $("#cancelTap").onclick = endTap; $("#hint").style.display = "block"; map.getContainer().style.cursor = "crosshair"; }
 function endTap() { adding = false; $("#hint").style.display = "none"; map.getContainer().style.cursor = ""; }
 $("#addTap").addEventListener("click", startTap);
-$("#cancelTap").addEventListener("click", endTap);
+/* μέτρηση θέσης με μέσο όρο: κρατήστε το κινητό σταθερό για λίγα δευτερόλεπτα */
+let measuring = null;
 function gps(cb) {
   if (!("geolocation" in navigator)) return toast("Η συσκευή δεν υποστηρίζει εντοπισμό θέσης");
-  toast("Εντοπισμός θέσης…", 8000);
-  navigator.geolocation.getCurrentPosition(pos => {
-    const acc = Math.round(pos.coords.accuracy);
-    toast(acc > 25 ? `Ακρίβεια ±${acc} μ. – ελέγξτε τη θέση και σύρετε την πινέζα αν χρειάζεται` : `Ακρίβεια ±${acc} μ.`, 4000);
-    cb(L.latLng(pos.coords.latitude, pos.coords.longitude));
-  }, err => toast(err.code === 1 ? "Επιτρέψτε την πρόσβαση στην τοποθεσία" : "Δεν βρέθηκε η θέση σας", 4000),
-  { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  if (measuring) return;
+  const sm = Smoother(20000, 20), t0 = Date.now(); let best = null;
+  const hint = $("#hint");
+  const finish = () => { if (!measuring) return; navigator.geolocation.clearWatch(measuring.id); clearTimeout(measuring.to); measuring = null; hint.style.display = "none";
+    if (!best) return toast("Δεν βρέθηκε η θέση σας", 4000);
+    toast(best.acc > 8 ? `Ακρίβεια ±${best.acc} μ. – ελέγξτε τη θέση και σύρετε την πινέζα αν χρειάζεται` : `Θέση από ${best.samples} μετρήσεις · ακρίβεια ±${best.acc} μ.`, 4500);
+    cb(L.latLng(best.lat, best.lng), best.acc); };
+  const show = () => { hint.innerHTML = `Μέτρηση θέσης… ${best ? `±${best.acc} μ. · ${best.samples} μετρήσεις` : ""}<br><small>Κρατήστε το κινητό σταθερό, σε ανοιχτό χώρο</small><br><button class="btn" id="gpsDone" style="margin:10px auto 0;min-height:38px">Τέλος</button>`;
+    hint.style.display = "block"; $("#gpsDone").onclick = finish; };
+  measuring = { id: navigator.geolocation.watchPosition(pos => {
+      best = sm.add(pos.coords); show(); if (best) showMe(L.latLng(best.lat, best.lng), best.acc);
+      if (best.samples >= 5 && best.acc <= 4 && Date.now() - t0 > 4000) finish();
+    }, err => { finish(); toast(err.code === 1 ? "Επιτρέψτε την πρόσβαση στην τοποθεσία" : "Δεν βρέθηκε η θέση σας", 4000); },
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }), to: setTimeout(finish, 15000) };
+  show();
 }
-let meMarker = null;
-const showMe = ll => { if (meMarker) meMarker.setLatLng(ll); else meMarker = L.marker(ll, { icon: meIcon(), interactive: false }).addTo(map); map.setView(ll, Math.max(map.getZoom(), 18)); };
-$("#addHere").addEventListener("click", () => gps(ll => { showMe(ll); pending = ll; openForm(null); }));
+let meMarker = null, meCircle = null;
+const showMe = (ll, acc) => {
+  if (meMarker) { meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(acc || 5); }
+  else { meMarker = L.marker(ll, { icon: meIcon(), interactive: false }).addTo(map); meCircle = L.circle(ll, { radius: acc || 5, color: "#1a73e8", weight: 1, fillOpacity: .1, interactive: false }).addTo(map); }
+  map.setView(ll, Math.max(map.getZoom(), 20)); };
+$("#addHere").addEventListener("click", () => gps((ll, acc) => { showMe(ll, acc); pending = ll; openForm(null); }));
 
 /* ---------- ρυθμίσεις ---------- */
 $("#settingsBtn").addEventListener("click", () => { $("#sName").value = data.settings.name; $("#sNameEn").value = data.settings.name_en || ""; $("#sCenter").checked = false; $("#setDlg").showModal(); });
@@ -294,14 +308,14 @@ $("#logoutBtn").addEventListener("click", () => { ls.del(KEY); location.reload()
 
 /* ---------- λίστα / κάρτα ---------- */
 $("#q").addEventListener("input", () => { selected = null; refresh(); });
-$("#grip").addEventListener("click", () => { const s = $("#sheetBox");
+sheetDrag($("#sheetBox"), $("#grip"), () => { const s = $("#sheetBox");
   if (s.classList.contains("small")) s.classList.remove("small"); else if (s.classList.contains("big")) s.classList.replace("big", "small"); else s.classList.add("big"); });
 $("#sheet").addEventListener("click", e => {
   const it = e.target.closest(".item"); if (it) return select(it.dataset.id);
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "backBtn") { selected = null; refresh(); }
   if (b.id === "editBtn") openForm(selected);
-  if (b.id === "hereBtn") gps(ll => { showMe(ll); selected.lat = +ll.lat.toFixed(6); selected.lng = +ll.lng.toFixed(6); push("Μετακίνηση: " + selected.name); refresh(); });
+  if (b.id === "hereBtn") gps((ll, acc) => { showMe(ll, acc); selected.lat = +ll.lat.toFixed(6); selected.lng = +ll.lng.toFixed(6); push("Μετακίνηση: " + selected.name); refresh(); });
   if (b.id === "delBtn") {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Σίγουρα; Πατήστε ξανά"; return; }
     const p = selected; data.places = data.places.filter(x => x.id !== p.id); selected = null;
@@ -322,6 +336,7 @@ async function start() {
   if (!map) {
     map = makeMap(data.settings); layer = L.layerGroup().addTo(map);
     map.on("click", e => { if (!adding) return; endTap(); pending = e.latlng; openForm(null); });
+    map.on("zoomend", drawMarkers);
     if (data.places.length > 1 && !data.settings.fixedView) map.fitBounds(L.latLngBounds(data.places.map(p => [p.lat, p.lng])).pad(.15));
   }
   setStatus(`Συνδεδεμένος: ${gh.owner}/${gh.repo}` + (sha === null && !data.places.length ? " · το data.json θα δημιουργηθεί με το πρώτο σημείο" : ""));

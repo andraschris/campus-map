@@ -18,7 +18,8 @@
   <h1><span id="orgName">Χάρτης Πανεπιστημιούπολης</span></h1>
   <div class="row">
     <input id="q" type="search" data-i18n-ph="search" autocomplete="off" aria-label="Search">
-    <button class="iconbtn" id="nearBtn" aria-pressed="false" data-i18n="near">Κοντά μου</button>
+    <button class="iconbtn mic" id="micBtn" data-i18n-label="mic" hidden>🎤</button>
+    <button class="iconbtn" id="nearBtn" aria-pressed="false" data-i18n-label="near"><span aria-hidden="true">📍</span><span class="txt" data-i18n="near">Κοντά μου</span></button>
     <button class="iconbtn" id="langBtn" data-i18n="lang" aria-label="Language">EN</button>
   </div>
   <div class="chips" id="chips"></div>
@@ -39,12 +40,14 @@
 <script src="common.js"></script>
 <script>
 {
-const { CATS, t, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, loadPublic, makeMap, icon, meIcon, Heading, mapLinks, ARRIVE_M } = CM;
+const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
+        icon, tipOffset, meIcon, Heading, Voice, Wake, mapLinks, sheetDrag, ARRIVE_M, NEAR_M } = CM;
 applyI18n();
 
 let data, map, layer, places = [], filter = "all", selected = null;
 let me = null, watchId = null, navOn = false, nearOn = false, meMarker = null, meCircle = null, line = null, fitted = false;
 let follow = false, followCenter = false, lastCard = 0;
+const gps = Smoother();
 
 /* ---------- εμφάνιση ---------- */
 function visible() {
@@ -52,7 +55,7 @@ function visible() {
   let v = places.filter(p => (filter === "all" || p.cat === filter) &&
     (!q || norm([p.name, p.name_en, p.where, p.where_en, p.desc, p.desc_en, CATS[p.cat].label, CATS[p.cat].en, p.tags].join(" ")).includes(q)));
   if (nearOn && me) v = v.slice().sort((a, b) => dist(me, a) - dist(me, b));
-  else v = v.slice().sort((a, b) => f(a, "name").localeCompare(f(b, "name"), CM.LANG));
+  else v = v.slice().sort((a, b) => f(a, "name").localeCompare(f(b, "name"), CM.LANG, { numeric: true }));
   return v;
 }
 
@@ -64,10 +67,12 @@ function drawChips() {
 
 function drawMarkers() {
   layer.clearLayers();
+  const z = Math.round(map.getZoom());
   for (const p of visible()) {
     const sel = selected && selected.id === p.id;
-    const m = L.marker([p.lat, p.lng], { icon: icon(p, sel), zIndexOffset: sel ? 1000 : 0, title: f(p, "name") }).addTo(layer);
-    m.bindTooltip(f(p, "name"), { className: "lbl", direction: "top", offset: [0, -30], permanent: sel });
+    const m = L.marker([p.lat, p.lng], { icon: icon(p, sel, z), zIndexOffset: sel ? 1000 : 0, title: f(p, "name") }).addTo(layer);
+    /* σε μεγάλο zoom φαίνονται τα ονόματα όλων των σημείων */
+    m.bindTooltip(f(p, "name"), { className: "lbl", direction: "top", offset: tipOffset(z, sel), permanent: sel || z >= 20 });
     m.on("click", () => select(p.id, true));
   }
 }
@@ -84,15 +89,23 @@ function renderList() {
   }).join("") : `<p class="empty">${places.length ? t("none") : t("empty")}</p>`);
 }
 
-function navBlock(p) {
-  if (!navOn) return "";
-  if (!me) return `<div class="nav"><div class="arrow">…</div><div>${t("locating")}</div></div>`;
+/* κατάσταση πλοήγησης: far / near / arrived */
+function navState(p) {
+  if (!me) return { k: "wait" };
   const d = dist(me, p), b = bearing(me, p), h = Heading.value;
-  if (d <= ARRIVE_M) return `<div class="nav"><div class="arrow">✓</div><div><strong>${t("arrived")}</strong>${esc(f(p, "where") || "")}</div></div>`;
   const rel = h === null ? b : (b - h + 360) % 360;
-  const label = h === null ? compass(b) : turn(rel);
-  return `<div class="nav"><div class="arrow" style="transform:rotate(${rel}deg)"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="#fff"/></svg></div>
-    <div><strong>${fmt(d)}</strong>${label} · ${t("approx")} ${Math.max(1, Math.round(d / 80))}′ ${t("walk")}</div></div>`;
+  const instr = h === null ? compass(b) : turn(rel);
+  const k = d <= ARRIVE_M ? "arrived" : d <= Math.max(NEAR_M, me.acc) ? "near" : "far";
+  return { k, d, rel, instr, hasHeading: h !== null };
+}
+const arrow = rel => `<div class="arrow" style="transform:rotate(${rel}deg)"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="#fff"/></svg></div>`;
+function navBlock(p, s) {
+  if (!navOn) return "";
+  const extra = `<div class="navx"><span>${me ? `${t("gps")} ±${me.acc} ${t("m")}` : ""}</span>${Voice.supported ? `<button id="voiceBtn" type="button">${Voice.enabled ? t("voiceOn") : t("voiceOff")}</button>` : ""}</div>`;
+  if (s.k === "wait") return `<div class="nav"><div class="arrow">…</div><div>${t("locating")}</div></div>` + extra;
+  if (s.k === "arrived") return `<div class="nav done"><div class="arrow">✓</div><div><strong>${t("arrived")}</strong>${esc(f(p, "where") || "")}</div></div>` + extra;
+  if (s.k === "near") return `<div class="nav near">${arrow(s.rel)}<div><strong>${t("nearHere")}</strong>${fmt(s.d)} · ${s.instr} · ${t("lookAround")}</div></div>` + extra;
+  return `<div class="nav">${arrow(s.rel)}<div><strong>${fmt(s.d)}</strong>${s.instr} · ${t("approx")} ${Math.max(1, Math.round(s.d / 80))}′ ${t("walk")}</div></div>` + extra;
 }
 function photoBlock(p, here) {
   return p.photo ? `<figure class="photo"><figcaption>${t(here ? "photoHere" : "photoTitle")}</figcaption><a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="${esc(f(p, "name"))}" loading="lazy"></a></figure>` : "";
@@ -100,9 +113,10 @@ function photoBlock(p, here) {
 
 function renderCard() {
   const p = selected, c = CATS[p.cat], L2 = mapLinks(p);
-  const arrived = navOn && me && dist(me, p) <= ARRIVE_M;
+  const s = navOn ? navState(p) : { k: "off" };
+  const close = s.k === "near" || s.k === "arrived";
   $("#sheet").innerHTML = `<div class="card">
-    <button class="back" id="backBtn">${t("back")}</button>${navBlock(p)}${arrived ? photoBlock(p, true) : ""}
+    <button class="back" id="backBtn">${t("back")}</button>${navBlock(p, s)}${close ? photoBlock(p, true) : ""}
     <div class="cat" style="color:${c.c}">${esc(catLabel(p.cat))}</div>
     <h2>${esc(f(p, "name"))}</h2>
     ${f(p, "where") ? `<div class="meta">${esc(f(p, "where"))}</div>` : ""}
@@ -115,7 +129,7 @@ function renderCard() {
       ${L2.nativeIsGoogle ? `<a class="btn" href="${L2.apple}" target="_blank" rel="noopener">${t("appleMaps")}</a>` : `<a class="btn" href="${L2.google}" target="_blank" rel="noopener">Google Maps</a>`}
       <a class="btn" href="${L2.waze}" target="_blank" rel="noopener">Waze</a>
       <button class="btn wide" id="shareBtn">${t("share")}</button>
-    </div>${arrived ? "" : photoBlock(p)}</div>`;
+    </div>${close ? "" : photoBlock(p)}</div>`;
   lastCard = Date.now();
 }
 
@@ -126,7 +140,7 @@ function select(id, pan) {
   selected = places.find(p => p.id === id) || null;
   if (selected) {
     history.replaceState(null, "", location.pathname + location.search + "#" + encodeURIComponent(selected.id));
-    if (pan && !followCenter) map.flyTo([selected.lat, selected.lng], Math.max(map.getZoom(), 18), { duration: .6 });
+    if (pan && !followCenter) map.flyTo([selected.lat, selected.lng], Math.max(map.getZoom(), 19), { duration: .6 });
     $("#sheetBox").classList.remove("small", "big");
   } else {
     history.replaceState(null, "", location.pathname + location.search);
@@ -135,10 +149,28 @@ function select(id, pan) {
   drawMarkers(); render(); drawLine(); $("#sheet").scrollTop = 0;
 }
 
+/* ---------- φωνητική καθοδήγηση ---------- */
+let G = {};
+const resetGuide = () => G = { started: false, mile: Infinity, said: "", cand: "", since: 0, last: 0, near: false, arrived: false };
+const sayMeters = d => d >= 1000 ? fmt(d) : (d >= 100 ? Math.round(d / 10) * 10 : Math.round(d)) + " " + t("meters");
+function guide() {
+  if (!navOn || !selected || !me || !Voice.enabled) return;
+  const s = navState(selected), now = Date.now(), name = f(selected, "name");
+  const speak = (txt, urgent) => { Voice.say(txt, urgent); G.last = now; G.said = s.instr; };
+  if (!G.started) { G.started = true; G.mile = s.d; speak(tf("sayStart", { n: name, d: sayMeters(s.d) }) + " " + (s.hasHeading ? s.instr + "." : tf("sayDir", { t: s.instr })), true); return; }
+  if (s.k === "arrived") { if (!G.arrived) { G.arrived = G.near = true; speak(tf("sayArrived", { n: name }) + (f(selected, "where") ? " " + f(selected, "where") + "." : ""), true); } return; }
+  if (s.k === "near") { if (!G.near) { G.near = true; speak(t("sayNear"), true); } return; }
+  /* ορόσημα απόστασης */
+  for (const m of [300, 200, 100, 50, 30]) if (s.d <= m && G.mile > m) { G.mile = m; speak(tf("sayDist", { d: sayMeters(s.d), t: s.instr })); return; }
+  /* αλλαγή κατεύθυνσης: λέγεται όταν σταθεροποιηθεί για 2,5″ */
+  if (s.instr !== G.cand) { G.cand = s.instr; G.since = now; }
+  else if (s.instr !== G.said && now - G.since > 2500 && now - G.last > 6000) speak(tf("sayTurn", { t: s.instr }));
+}
+
 /* ---------- θέση και κατεύθυνση χρήστη ---------- */
 function drawLine() {
   if (line) { map.removeLayer(line); line = null; }
-  if (navOn && me && selected) line = L.polyline([[me.lat, me.lng], [selected.lat, selected.lng]], { color: "#f08a24", weight: 5, dashArray: "8 10" }).addTo(map);
+  if (navOn && me && selected) line = L.polyline([[me.lat, me.lng], [selected.lat, selected.lng]], { color: "#f08a24", weight: 5, dashArray: "8 10", interactive: false }).addTo(map);
 }
 const mapBearing = () => (map && map.getBearing) ? map.getBearing() : 0;
 function drawCone() {
@@ -151,44 +183,45 @@ function onHeading(h) {
   if (follow) map.setBearing(-h);
   $("#needle").style.transform = `rotate(${mapBearing()}deg)`;
   drawCone();
-  if (selected && navOn && Date.now() - lastCard > 500) renderCard();
+  if (selected && navOn) { if (Date.now() - lastCard > 500) renderCard(); guide(); }
 }
 function startWatch() {
   if (watchId !== null) return;
   if (!("geolocation" in navigator)) { toast(t("noGeo")); return; }
+  gps.reset();
   watchId = navigator.geolocation.watchPosition(pos => {
-    me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    me = gps.add(pos.coords);
     Heading.fromGps(pos.coords);
     const ll = [me.lat, me.lng];
     if (!meMarker) { meMarker = L.marker(ll, { icon: meIcon(), zIndexOffset: 2000, interactive: false }).addTo(map);
-      meCircle = L.circle(ll, { radius: pos.coords.accuracy, color: "#1a73e8", weight: 1, fillOpacity: .08, interactive: false }).addTo(map); }
-    else { meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(pos.coords.accuracy); }
+      meCircle = L.circle(ll, { radius: me.acc, color: "#1a73e8", weight: 1, fillOpacity: .08, interactive: false }).addTo(map); }
+    else { meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(me.acc); }
     if (followCenter) map.panTo(ll, { animate: true });
-    else if (navOn && selected && !fitted) { map.fitBounds(L.latLngBounds([ll, [selected.lat, selected.lng]]).pad(.35)); fitted = true; }
+    else if (navOn && selected && !fitted) { map.fitBounds(L.latLngBounds([ll, [selected.lat, selected.lng]]).pad(.35), { maxZoom: 20 }); fitted = true; }
     drawLine(); drawCone();
-    if (selected) renderCard(); else if (!document.activeElement || !document.activeElement.closest(".sheet")) renderList();
+    if (selected) { renderCard(); guide(); } else if (!document.activeElement || !document.activeElement.closest(".sheet")) renderList();
   }, err => {
-    toast(err.code === 1 ? t("geoDenied") : t("geoFail"), 4000);
-    stopAll();
-  }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+    /* μόνο η άρνηση άδειας σταματά την πλοήγηση· ένα στιγμιαίο σφάλμα GPS (π.χ. κοντά σε κτίρια) απλώς περιμένει την επόμενη μέτρηση */
+    if (err.code === 1) { toast(t("geoDenied"), 4000); stopAll(); }
+    else if (!me) toast(t("geoFail"), 4000);
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
 }
 function stopAll() {
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-  watchId = null; navOn = false; nearOn = false; me = null; setFollow(false);
+  watchId = null; navOn = false; nearOn = false; me = null; setFollow(false); Wake.off();
   if (meMarker) { map.removeLayer(meMarker); map.removeLayer(meCircle); meMarker = meCircle = null; }
   $("#nearBtn").classList.remove("on"); $("#nearBtn").setAttribute("aria-pressed", "false");
   drawLine(); render();
 }
 const needWatch = () => navOn || nearOn || follow;
 
-/* περιστροφή χάρτη: πρέπει να ξεκινά από πάτημα κουμπιού (απαίτηση iPhone) */
 async function setFollow(on) {
   if (on) {
     startWatch();
     const ok = await Heading.start(onHeading);
     follow = true; followCenter = true;
-    if (me) map.setView([me.lat, me.lng], Math.max(map.getZoom(), 18));
-    toast(ok ? t("follow") : t("noCompass"), 3000);
+    if (me) map.setView([me.lat, me.lng], Math.max(map.getZoom(), 19));
+    if (!ok) toast(t("noCompass"), 3000);
   } else {
     follow = false; followCenter = false;
     if (!navOn) Heading.stop();
@@ -197,8 +230,32 @@ async function setFollow(on) {
   }
   $("#fab").classList.toggle("on", follow); $("#fab").setAttribute("aria-pressed", follow);
 }
-async function startNav() { navOn = true; fitted = false; startWatch(); render(); await setFollow(true); }
-function stopNav() { navOn = false; drawLine(); setFollow(false); if (!needWatch()) stopAll(); else render(); }
+async function startNav() {
+  Voice.unlock();                       // μέσα στο πάτημα: ξεκλειδώνει τη φωνή στο iPhone
+  navOn = true; fitted = false; resetGuide(); Wake.on();
+  startWatch(); render(); if (me) guide();
+  await setFollow(true);
+}
+function stopNav() { navOn = false; Wake.off(); Voice.say("", true); try { speechSynthesis.cancel(); } catch (e) {}
+  drawLine(); setFollow(false); if (!needWatch()) stopAll(); else render(); }
+
+/* ---------- φωνητική αναζήτηση ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) {
+  $("#micBtn").hidden = false;
+  let rec = null;
+  $("#micBtn").addEventListener("click", () => {
+    if (rec) { rec.stop(); return; }
+    try {
+      rec = new SR(); rec.lang = CM.LANG === "el" ? "el-GR" : "en-US"; rec.interimResults = true; rec.maxAlternatives = 1;
+      $("#micBtn").classList.add("rec"); toast(t("listening"), 5000);
+      rec.onresult = e => { const txt = [...e.results].map(r => r[0].transcript).join(" ").replace(/[.;!?]+$/, ""); $("#q").value = txt; $("#q").dispatchEvent(new Event("input")); };
+      rec.onerror = e => { if (e.error !== "aborted" && e.error !== "no-speech") toast(t("micFail")); };
+      rec.onend = () => { $("#micBtn").classList.remove("rec"); rec = null; const v = visible(); if (v.length === 1) select(v[0].id, true); };
+      rec.start();
+    } catch (e) { rec = null; $("#micBtn").classList.remove("rec"); toast(t("micFail")); }
+  });
+}
 
 /* ---------- συμβάντα ---------- */
 $("#fab").addEventListener("click", () => {
@@ -216,7 +273,7 @@ $("#nearBtn").addEventListener("click", () => {
   if (nearOn) { startWatch(); toast(t("sorted")); } else if (!needWatch()) stopAll();
   render();
 });
-$("#grip").addEventListener("click", () => { const s = $("#sheetBox");
+sheetDrag($("#sheetBox"), $("#grip"), () => { const s = $("#sheetBox");
   if (s.classList.contains("small")) s.classList.remove("small");
   else if (s.classList.contains("big")) s.classList.replace("big", "small");
   else s.classList.add("big"); });
@@ -225,6 +282,7 @@ $("#sheet").addEventListener("click", async e => {
   const id = e.target.closest("button")?.id;
   if (id === "backBtn") select(null);
   if (id === "goBtn") navOn ? stopNav() : startNav();
+  if (id === "voiceBtn") { Voice.setEnabled(!Voice.enabled); if (Voice.enabled) { Voice.unlock(); G.started = false; guide(); } renderCard(); }
   if (id === "shareBtn") {
     const url = location.origin + location.pathname + (CM.LANG === "en" ? "?lang=en" : "") + "#" + encodeURIComponent(selected.id);
     try { if (navigator.share) { await navigator.share({ title: f(selected, "name"), url }); return; } } catch (err) { if (err.name === "AbortError") return; }
@@ -234,7 +292,6 @@ $("#sheet").addEventListener("click", async e => {
 $("#sheet").addEventListener("keydown", e => { const it = e.target.closest(".item"); if (it && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(it.dataset.id, true); } });
 window.addEventListener("hashchange", () => { const h = decodeURIComponent(location.hash.slice(1)); if (h && (!selected || selected.id !== h)) select(h, true); });
 
-/* νέα σημεία εμφανίζονται όταν ο χρήστης επιστρέφει στη σελίδα */
 document.addEventListener("visibilitychange", async () => {
   if (document.visibilityState !== "visible" || !data) return;
   const d = await loadPublic(); if (JSON.stringify(d.places) === JSON.stringify(places)) return;
@@ -249,10 +306,11 @@ document.addEventListener("visibilitychange", async () => {
   map = makeMap(data.settings);
   layer = L.layerGroup().addTo(map);
   map.on("dragstart", () => { followCenter = false; });
+  map.on("zoomend", drawMarkers);
   refresh();
   const h = decodeURIComponent(location.hash.slice(1));
-  if (h && places.some(p => p.id === h)) { select(h, false); map.setView([selected.lat, selected.lng], 18); }
-  else if (places.length > 1 && !data.settings.fixedView) map.fitBounds(L.latLngBounds(places.map(p => [p.lat, p.lng])).pad(.15), { maxZoom: data.settings.zoom });
+  if (h && places.some(p => p.id === h)) { select(h, false); map.setView([selected.lat, selected.lng], 19); }
+  else if (places.length > 1 && !data.settings.fixedView) map.fitBounds(L.latLngBounds(places.map(p => [p.lat, p.lng])).pad(.15), { maxZoom: 19 });
 })();
 }
 </script>

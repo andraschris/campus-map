@@ -2,7 +2,9 @@
 window.CM = (() => {
   const DEFAULTS = { name: "Χάρτης Πανεπιστημιούπολης", name_en: "Campus Map", center: [40.6574, 22.8030], zoom: 17 };
   const DATA_FILE = "data.json";
-  const ARRIVE_M = 20;
+  const ARRIVE_M = 6;      // «Φτάσατε» όταν απέχετε έως 6 μέτρα
+  const NEAR_M = 15;       // «Πολύ κοντά» έως 15 μέτρα (ή όσο η ακρίβεια του GPS)
+  const MAX_ZOOM = 21;
 
   /* ---------- γλώσσα ---------- */
   const qs = new URLSearchParams(location.search);
@@ -15,33 +17,43 @@ window.CM = (() => {
       search: "Αναζήτηση: κτίριο, εργαστήριο, αίθουσα…", near: "Κοντά μου", all: "Όλα", loading: "Φόρτωση σημείων…",
       of: "από", points: "σημεία", byDist: "κατά απόσταση", none: "Δεν βρέθηκε κάτι. Δοκιμάστε άλλη λέξη ή «Όλα».",
       empty: "Δεν έχουν καταχωριστεί ακόμη σημεία.", back: "← Όλα τα σημεία", locating: "Εντοπισμός της θέσης σας…",
-      arrived: "Φτάσατε!", walk: "με τα πόδια", approx: "περίπου", hours: "Ωράριο", accessible: "Προσβάσιμο σε άτομα με αναπηρία",
+      arrived: "Φτάσατε!", nearHere: "Είστε πολύ κοντά", lookAround: "Κοιτάξτε γύρω σας", walk: "με τα πόδια", approx: "περίπου",
+      hours: "Ωράριο", accessible: "Προσβάσιμο σε άτομα με αναπηρία", gps: "Ακρίβεια GPS",
       go: "Οδήγησέ με εδώ", stop: "Τέλος πλοήγησης", openIn: "Άνοιγμα σε", phoneMaps: "Χάρτες του κινητού", appleMaps: "Apple Χάρτες",
       share: "Κοινοποίηση συνδέσμου", copied: "Ο σύνδεσμος αντιγράφηκε", noGeo: "Η συσκευή δεν υποστηρίζει εντοπισμό θέσης",
       geoDenied: "Επιτρέψτε την πρόσβαση στην τοποθεσία από τις ρυθμίσεις του browser", geoFail: "Δεν βρέθηκε η θέση σας. Δοκιμάστε σε ανοιχτό χώρο.",
       sorted: "Τα σημεία ταξινομούνται κατά απόσταση από εσάς", photoTitle: "Αυτό θα δείτε όταν φτάσετε", photoHere: "Αυτό πρέπει να βλέπετε μπροστά σας",
-      follow: "Ο χάρτης γυρίζει με την κατεύθυνσή σας", unfollow: "Ο χάρτης δείχνει πάντα βορρά", noCompass: "Δεν υπάρχει πυξίδα – η κατεύθυνση θα βγαίνει όσο περπατάτε",
+      follow: "Ο χάρτης γυρίζει με την κατεύθυνσή σας", noCompass: "Δεν υπάρχει πυξίδα – η κατεύθυνση θα βγαίνει όσο περπατάτε",
       ahead: "Ευθεία μπροστά", slRight: "Λίγο δεξιά", right: "Δεξιά", behind: "Πίσω σας – γυρίστε", left: "Αριστερά", slLeft: "Λίγο αριστερά",
       dirs: ["Βόρεια", "Βορειοανατολικά", "Ανατολικά", "Νοτιοανατολικά", "Νότια", "Νοτιοδυτικά", "Δυτικά", "Βορειοδυτικά"],
-      m: "μ.", km: "χλμ.", sheet: "Μεγάλωμα / μίκρεμα λίστας", compassBtn: "Περιστροφή χάρτη με την κατεύθυνσή μου", lang: "EN"
+      m: "μ.", km: "χλμ.", sheet: "Σύρετε για μεγάλωμα / μίκρεμα", compassBtn: "Περιστροφή χάρτη με την κατεύθυνσή μου", lang: "EN",
+      voiceOn: "🔊 Φωνή", voiceOff: "🔇 Φωνή", mic: "Φωνητική αναζήτηση", listening: "Μιλήστε τώρα…", micFail: "Η φωνητική αναζήτηση δεν είναι διαθέσιμη",
+      layerMap: "Χάρτης", layerSat: "Δορυφόρος",
+      sayStart: "Πλοήγηση προς {n}. Απόσταση {d}.", sayDist: "{d}. {t}.", sayTurn: "{t}.", sayNear: "Είστε πολύ κοντά. Κοιτάξτε γύρω σας.",
+      sayArrived: "Φτάσατε. {n}.", meters: "μέτρα", sayDir: "Κατεύθυνση {t}."
     },
     en: {
       search: "Search: building, lab, room…", near: "Near me", all: "All", loading: "Loading places…",
       of: "of", points: "places", byDist: "by distance", none: "Nothing found. Try another word or “All”.",
       empty: "No places have been added yet.", back: "← All places", locating: "Finding your location…",
-      arrived: "You have arrived!", walk: "walk", approx: "about", hours: "Hours", accessible: "Wheelchair accessible",
+      arrived: "You have arrived!", nearHere: "You are very close", lookAround: "Look around you", walk: "walk", approx: "about",
+      hours: "Hours", accessible: "Wheelchair accessible", gps: "GPS accuracy",
       go: "Take me there", stop: "End navigation", openIn: "Open in", phoneMaps: "phone maps", appleMaps: "Apple Maps",
       share: "Share link", copied: "Link copied", noGeo: "This device cannot provide a location",
       geoDenied: "Please allow location access in your browser settings", geoFail: "Your location was not found. Try in an open area.",
       sorted: "Places are sorted by distance from you", photoTitle: "What you will see when you arrive", photoHere: "This is what you should see in front of you",
-      follow: "The map turns with your direction", unfollow: "The map always shows north up", noCompass: "No compass – direction will update as you walk",
+      follow: "The map turns with your direction", noCompass: "No compass – direction will update as you walk",
       ahead: "Straight ahead", slRight: "Slightly right", right: "Turn right", behind: "Behind you – turn around", left: "Turn left", slLeft: "Slightly left",
       dirs: ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"],
-      m: "m", km: "km", sheet: "Expand / collapse list", compassBtn: "Rotate map with my heading", lang: "ΕΛ"
+      m: "m", km: "km", sheet: "Drag to expand / collapse", compassBtn: "Rotate map with my heading", lang: "ΕΛ",
+      voiceOn: "🔊 Voice", voiceOff: "🔇 Voice", mic: "Voice search", listening: "Speak now…", micFail: "Voice search is not available",
+      layerMap: "Map", layerSat: "Satellite",
+      sayStart: "Navigating to {n}. Distance {d}.", sayDist: "{d}. {t}.", sayTurn: "{t}.", sayNear: "You are very close. Look around you.",
+      sayArrived: "You have arrived. {n}.", meters: "meters", sayDir: "Head {t}."
     }
   };
   const t = k => T[LANG][k] ?? T.el[k] ?? k;
-  /* πεδίο σημείου στη γλώσσα του χρήστη, με εφεδρεία τα ελληνικά */
+  const tf = (k, o) => t(k).replace(/\{(\w)\}/g, (_, x) => o[x] ?? "");
   const f = (o, k) => (LANG === "en" && o && o[k + "_en"]) ? o[k + "_en"] : (o ? o[k] : "");
   function setLang(l) { try { localStorage.setItem("campusmap.lang", JSON.stringify(l)); } catch (e) {}
     const u = new URL(location.href); u.searchParams.delete("lang"); location.replace(u.toString()); }
@@ -89,6 +101,27 @@ window.CM = (() => {
 
   const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ς/g, "σ");
 
+  /* ---------- εξομάλυνση GPS: σταθμισμένος μέσος όρος των πιο πρόσφατων μετρήσεων ---------- */
+  function Smoother(windowMs = 8000, max = 8) {
+    let buf = [];
+    return {
+      add(c) {
+        const now = Date.now(), acc = Math.max(c.accuracy || 30, 2);
+        buf.push({ lat: c.latitude, lng: c.longitude, acc, t: now });
+        buf = buf.filter(x => now - x.t < windowMs).slice(-max);
+        const last = buf[buf.length - 1];
+        /* αν ο χρήστης κινήθηκε πολύ, κρατώ μόνο τη νέα μέτρηση */
+        buf = buf.filter(x => dist(x, last) < Math.max(3, last.acc));
+        const best = Math.min(...buf.map(x => x.acc));
+        const use = buf.filter(x => x.acc <= best * 2.5);
+        let sw = 0, la = 0, ln = 0;
+        for (const x of use) { const w = 1 / (x.acc * x.acc) * (1 + (x.t - now + windowMs) / windowMs); sw += w; la += x.lat * w; ln += x.lng * w; }
+        return { lat: la / sw, lng: ln / sw, acc: Math.round(best), samples: use.length };
+      },
+      reset() { buf = []; }
+    };
+  }
+
   /* ---------- δεδομένα ---------- */
   function normalize(d) {
     const raw = Array.isArray(d) ? { places: d } : (d || {});
@@ -110,20 +143,27 @@ window.CM = (() => {
     } catch (e) { return normalize({ places: [] }); }
   }
 
-  /* ---------- χάρτης (με δυνατότητα περιστροφής) ---------- */
+  /* ---------- χάρτης ---------- */
   function makeMap(settings) {
-    const map = L.map("map", { zoomControl: false, rotate: true, bearing: 0, touchRotate: false, shiftKeyRotate: false, rotateControl: false })
+    const map = L.map("map", { zoomControl: false, maxZoom: MAX_ZOOM, rotate: true, bearing: 0, touchRotate: false, shiftKeyRotate: false, rotateControl: false })
       .setView(settings.center, settings.zoom);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    const street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
+    const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, attribution: "Imagery © Esri, Maxar" });
+    street.addTo(map);
     L.control.zoom({ position: "topright" }).addTo(map);
+    L.control.layers({ [t("layerMap")]: street, [t("layerSat")]: sat }, null, { position: "topright" }).addTo(map);
     return map;
   }
-  const icon = (p, sel) => { const c = CATS[p.cat] || CATS.other;
-    return L.divIcon({ className: "", iconSize: [30, 30], iconAnchor: [15, 30],
-      html: `<div class="pin${sel ? " sel" : ""}" style="background:${c.c}"><i>${c.i}</i></div>` }); };
+  /* μέγεθος πινέζας ανάλογα με το zoom – η μύτη της είναι ακριβώς στο σημείο */
+  const pinSize = z => z <= 16 ? 16 : z === 17 ? 20 : z === 18 ? 24 : z === 19 ? 28 : 32;
+  const icon = (p, sel, z = 18) => { const c = CATS[p.cat] || CATS.other, s = pinSize(z) + (sel ? 6 : 0);
+    const top = -(s / 2 + s * 0.71);
+    return L.divIcon({ className: "pinicon", iconSize: [0, 0], iconAnchor: [0, 0],
+      html: `<div class="pin${sel ? " sel" : ""}" style="background:${c.c};width:${s}px;height:${s}px;left:${-s / 2}px;top:${top}px"><i style="font-size:${Math.round(s * .42)}px">${c.i}</i></div><div class="tip"></div>` }); };
+  const tipOffset = (z, sel) => [0, -Math.round((pinSize(z) + (sel ? 6 : 0)) * 1.25)];
   const meIcon = () => L.divIcon({ className: "", html: '<div class="mewrap"><div class="cone"></div><div class="me"></div></div>', iconSize: [60, 60], iconAnchor: [30, 30] });
 
-  /* ---------- πυξίδα: κατεύθυνση συσκευής σε μοίρες από βορρά ---------- */
+  /* ---------- πυξίδα ---------- */
   const Heading = (() => {
     let cb = null, val = null, on = false, last = 0, src = null;
     const smooth = h => { if (val === null) return h; let d = ((h - val + 540) % 360) - 180; return (val + d * 0.25 + 360) % 360; };
@@ -137,23 +177,53 @@ window.CM = (() => {
       src = "compass"; push(h);
     }
     function push(h) { val = smooth(h); const now = Date.now(); if (now - last > 120 && cb) { last = now; cb(val); } }
-    async function start(fn) {           // καλείται μέσα από πάτημα κουμπιού (απαίτηση iPhone)
+    async function start(fn) {
       cb = fn; if (on) return src === "compass";
-      try {   // iPhone: ζητά άδεια· σε άλλες συσκευές απλώς δεν υπάρχει
-        if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") await DeviceOrientationEvent.requestPermission();
-      } catch (e) {}
+      try { if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") await DeviceOrientationEvent.requestPermission(); } catch (e) {}
       on = true;
       window.addEventListener("deviceorientationabsolute", onOri);
       window.addEventListener("deviceorientation", onOri);
-      /* περιμένω λίγο να δω αν η συσκευή έχει πυξίδα */
       for (let i = 0; i < 15 && src !== "compass"; i++) await new Promise(r => setTimeout(r, 100));
       return src === "compass";
     }
     function stop() { on = false; cb = null; val = null; src = null;
       window.removeEventListener("deviceorientationabsolute", onOri); window.removeEventListener("deviceorientation", onOri); }
-    /* εφεδρεία: κατεύθυνση από το GPS όταν ο χρήστης περπατά */
     function fromGps(coords) { if (src !== "compass" && on && coords.heading != null && !isNaN(coords.heading) && coords.speed > 0.6) { src = "gps"; push(coords.heading); } }
-    return { start, stop, fromGps, get value() { return val; }, get active() { return on; }, get hasCompass() { return src === "compass"; } };
+    return { start, stop, fromGps, get value() { return val; }, get active() { return on; } };
+  })();
+
+  /* ---------- φωνή ---------- */
+  const Voice = (() => {
+    const ok = "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
+    let enabled = lsGet("campusmap.voice") !== false, voice = null;
+    function pick() {
+      if (!ok) return; const want = LANG === "el" ? "el" : "en";
+      const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith(want));
+      voice = vs.find(v => /premium|enhanced|natural|google/i.test(v.name)) || vs.find(v => v.localService) || vs[0] || null;
+    }
+    if (ok) { pick(); speechSynthesis.onvoiceschanged = pick; }
+    function say(text, urgent) {
+      if (!ok || !enabled || !text) return;
+      if (urgent) try { speechSynthesis.cancel(); } catch (e) {}
+      try {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = LANG === "el" ? "el-GR" : "en-US"; if (voice) u.voice = voice; u.rate = 1; u.pitch = 1;
+        speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+    /* στο iPhone η πρώτη εκφώνηση πρέπει να γίνει μέσα σε πάτημα κουμπιού */
+    function unlock() { if (!ok) return; try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} }
+    function setEnabled(v) { enabled = v; try { localStorage.setItem("campusmap.voice", JSON.stringify(v)); } catch (e) {} if (!v && ok) speechSynthesis.cancel(); }
+    return { say, unlock, setEnabled, get enabled() { return enabled; }, get supported() { return ok; } };
+  })();
+
+  /* ---------- η οθόνη μένει αναμμένη όσο διαρκεί η πλοήγηση ---------- */
+  const Wake = (() => {
+    let lock = null, want = false;
+    async function on() { want = true; try { if ("wakeLock" in navigator && !lock) { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => lock = null); } } catch (e) {} }
+    async function off() { want = false; try { if (lock) await lock.release(); } catch (e) {} lock = null; }
+    document.addEventListener("visibilitychange", () => { if (want && document.visibilityState === "visible") on(); });
+    return { on, off };
   })();
 
   /* ---------- σύνδεσμοι προς τις εφαρμογές χαρτών του κινητού ---------- */
@@ -172,6 +242,34 @@ window.CM = (() => {
     };
   }
 
-  return { DEFAULTS, DATA_FILE, ARRIVE_M, CATS, get LANG() { return LANG; }, t, f, setLang, applyI18n, catLabel,
-    $, esc, ls, toast, dist, bearing, compass, turn, fmt, norm, normalize, newId, loadPublic, makeMap, icon, meIcon, Heading, mapLinks, isIOS, isAndroid };
+  /* ---------- σύρσιμο του κάτω πλαισίου (λειτουργεί και στο Safari) ---------- */
+  function sheetDrag(box, handle, onTap) {
+    const snaps = () => { const H = window.innerHeight; return [120, Math.round(H * .42), Math.round(H * .78)]; };
+    let y0 = 0, h0 = 0, moved = false, active = false, lastY = 0, lastT = 0, v = 0;
+    handle.style.touchAction = "none";
+    handle.addEventListener("pointerdown", e => {
+      if (window.innerWidth >= 820) return;
+      active = true; moved = false; y0 = lastY = e.clientY; lastT = performance.now(); h0 = box.getBoundingClientRect().height;
+      box.style.transition = "none"; try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    handle.addEventListener("pointermove", e => {
+      if (!active) return; const dy = e.clientY - y0; if (Math.abs(dy) > 4) moved = true;
+      const now = performance.now(); v = (e.clientY - lastY) / Math.max(1, now - lastT); lastY = e.clientY; lastT = now;
+      const s = snaps(); box.style.height = Math.max(80, Math.min(s[2] + 20, h0 - dy)) + "px"; box.classList.remove("small", "big");
+    });
+    const end = e => {
+      if (!active) return; active = false; box.style.transition = "";
+      if (!moved) { box.style.height = ""; onTap && onTap(); return; }
+      const s = snaps(), h = box.getBoundingClientRect().height;
+      let idx = s.reduce((bi, x, i) => Math.abs(x - h) < Math.abs(s[bi] - h) ? i : bi, 0);
+      if (v > 0.6) { idx = 0; s.forEach((x, i) => { if (x < h) idx = i; }); }              // γρήγορο σύρσιμο κάτω
+      if (v < -0.6) { idx = s.findIndex(x => x > h); if (idx < 0) idx = 2; }              // γρήγορο σύρσιμο πάνω
+      box.style.height = ""; box.classList.toggle("small", idx === 0); box.classList.toggle("big", idx === 2);
+    };
+    handle.addEventListener("pointerup", end); handle.addEventListener("pointercancel", end);
+  }
+
+  return { DEFAULTS, DATA_FILE, ARRIVE_M, NEAR_M, MAX_ZOOM, CATS, get LANG() { return LANG; }, t, tf, f, setLang, applyI18n, catLabel,
+    $, esc, ls, toast, dist, bearing, compass, turn, fmt, norm, Smoother, normalize, newId, loadPublic, makeMap, pinSize, icon, tipOffset, meIcon,
+    Heading, Voice, Wake, mapLinks, sheetDrag, isIOS, isAndroid };
 })();

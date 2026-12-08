@@ -12,6 +12,10 @@
 <style>
 .leaflet-top{top:calc(var(--st) + 168px)}
 .hint small{font-weight:500;opacity:.85}
+label.en{color:#1a5d8f;font-weight:700}
+label.en::before{content:"EN · ";font-weight:800}
+.accset{border:1px solid var(--line);border-radius:12px;padding:6px 12px 12px;margin:14px 0 4px}
+.accset legend{font-weight:800;padding:0 4px}
 @media(min-width:820px){.sheet,.sheet.small,.sheet.big{top:calc(var(--st) + 168px)}.leaflet-top{top:var(--st)}}
 .tools{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
 .tools .iconbtn{height:42px;font-size:14px}
@@ -63,25 +67,29 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
 <dialog id="dlg">
   <form id="form">
     <h2 id="dlgTitle">Νέο σημείο</h2>
+    <p class="small-note" style="margin-top:0">Όπου δεν συμπληρωθούν τα αγγλικά, οι χρήστες της αγγλικής έκδοσης βλέπουν τα ελληνικά.</p>
     <label for="fName">Όνομα *</label><input id="fName" required maxlength="90">
+    <label for="fNameEn" class="en">Name (English)</label><input id="fNameEn" maxlength="90">
     <label for="fCat">Κατηγορία</label><select id="fCat"></select>
     <label for="fWhere">Κτίριο / όροφος / αίθουσα</label><input id="fWhere" placeholder="π.χ. Κτίριο Β, 1ος όροφος, Β104" maxlength="120">
+    <label for="fWhereEn" class="en">Building / floor / room (English)</label><input id="fWhereEn" placeholder="e.g. Building B, 1st floor, B104" maxlength="120">
     <label for="fHours">Ωράριο</label><input id="fHours" placeholder="π.χ. Δευ–Παρ 09:00–15:00" maxlength="80">
+    <label for="fHoursEn" class="en">Hours (English)</label><input id="fHoursEn" placeholder="e.g. Mon–Fri 09:00–15:00" maxlength="80">
     <label for="fDesc">Περιγραφή – οδηγίες πρόσβασης</label><textarea id="fDesc" rows="3" maxlength="600"></textarea>
-    <label for="fTags">Λέξεις αναζήτησης</label><input id="fTags" placeholder="π.χ. υπολογιστές, ΗΥ, lab" maxlength="160">
-    <label class="check"><input type="checkbox" id="fAcc"> Προσβάσιμο σε άτομα με αναπηρία</label>
+    <label for="fDescEn" class="en">Description – directions (English)</label><textarea id="fDescEn" rows="3" maxlength="600"></textarea>
+    <label for="fTags">Λέξεις αναζήτησης (ελληνικά και αγγλικά)</label><input id="fTags" placeholder="π.χ. υπολογιστές, ΗΥ, lab, computers" maxlength="160">
+
+    <fieldset class="accset"><legend>♿ Προσβασιμότητα</legend>
+      <label class="check"><input type="checkbox" id="fAcc"> Προσβάσιμη είσοδος (ράμπα ή ισόπεδη)</label>
+      <label class="check"><input type="checkbox" id="fLift"> Ανελκυστήρας</label>
+      <label class="check"><input type="checkbox" id="fWc"> WC για ΑμεΑ</label>
+      <label for="fAccNote">Σημειώσεις προσβασιμότητας</label><input id="fAccNote" placeholder="π.χ. Η ράμπα είναι στην πίσω πλευρά" maxlength="200">
+      <label for="fAccNoteEn" class="en">Accessibility notes (English)</label><input id="fAccNoteEn" placeholder="e.g. The ramp is at the back of the building" maxlength="200">
+    </fieldset>
 
     <label>Φωτογραφία: τι βλέπει ο χρήστης όταν φτάσει</label>
     <div class="ph" id="phBox"></div>
     <input type="file" id="fPhoto" accept="image/*" hidden>
-
-    <details id="enBox">
-      <summary>English (προαιρετικά)</summary>
-      <label for="fNameEn">Name</label><input id="fNameEn" maxlength="90">
-      <label for="fWhereEn">Building / floor / room</label><input id="fWhereEn" placeholder="e.g. Building B, 1st floor, B104" maxlength="120">
-      <label for="fHoursEn">Hours</label><input id="fHoursEn" placeholder="e.g. Mon–Fri 09:00–15:00" maxlength="80">
-      <label for="fDescEn">Description – directions</label><textarea id="fDescEn" rows="3" maxlength="600"></textarea>
-    </details>
     <div class="btns"><button class="btn" type="button" id="cancelBtn">Άκυρο</button><button class="btn dark" type="submit">Αποθήκευση</button></div>
   </form>
 </dialog>
@@ -187,12 +195,13 @@ function drawMarkers() {
 function render() {
   if (selected) {
     const p = selected, c = CATS[p.cat];
-    const missing = [!p.photo && "φωτογραφία", !p.name_en && "αγγλικά"].filter(Boolean);
+    const missing = [!p.photo && "φωτογραφία", !p.name_en && "αγγλικό όνομα", p.desc && !p.desc_en && "αγγλική περιγραφή"].filter(Boolean);
     $("#sheet").innerHTML = `<div class="card"><button class="back" id="backBtn">← Όλα τα σημεία</button>
       <div class="cat" style="color:${c.c}">${esc(c.label)}</div><h2>${esc(p.name)}</h2>
       ${p.name_en ? `<div class="meta">EN: ${esc(p.name_en)}</div>` : ""}
       ${p.where ? `<div class="meta">${esc(p.where)}</div>` : ""}${p.hours ? `<div class="meta">Ωράριο: ${esc(p.hours)}</div>` : ""}
-      ${p.accessible ? `<div class="meta">♿ Προσβάσιμο</div>` : ""}${p.desc ? `<p>${esc(p.desc)}</p>` : ""}
+      ${p.accessible || p.lift || p.wc ? `<div class="meta">${[p.accessible && "♿ Προσβάσιμη είσοδος", p.lift && "🛗 Ανελκυστήρας", p.wc && "🚻 WC ΑμεΑ"].filter(Boolean).join(" · ")}</div>` : ""}
+      ${p.acc_note ? `<div class="meta">${esc(p.acc_note)}</div>` : ""}${p.desc ? `<p>${esc(p.desc)}</p>` : ""}${p.desc_en ? `<p class="meta">EN: ${esc(p.desc_en)}</p>` : ""}
       ${p.photo ? `<figure class="photo"><img src="${esc(photoSrc(p.photo))}" alt=""></figure>` : ""}
       ${missing.length ? `<p class="small-note">Λείπει: ${missing.join(", ")}</p>` : ""}
       <div class="btns"><button class="btn dark" id="editBtn">Επεξεργασία</button><button class="btn red" id="delBtn">Διαγραφή</button>
@@ -224,7 +233,7 @@ function openForm(p) {
   $("#fName").value = p?.name || ""; $("#fCat").value = p?.cat || "building"; $("#fWhere").value = p?.where || "";
   $("#fHours").value = p?.hours || ""; $("#fDesc").value = p?.desc || ""; $("#fTags").value = p?.tags || ""; $("#fAcc").checked = !!p?.accessible;
   $("#fNameEn").value = p?.name_en || ""; $("#fWhereEn").value = p?.where_en || ""; $("#fHoursEn").value = p?.hours_en || ""; $("#fDescEn").value = p?.desc_en || "";
-  $("#enBox").open = !!(p && p.name_en);
+  $("#fLift").checked = !!p?.lift; $("#fWc").checked = !!p?.wc; $("#fAccNote").value = p?.acc_note || ""; $("#fAccNoteEn").value = p?.acc_note_en || "";
   drawPhotoBox(p?.photo); $("#dlg").showModal();
 }
 $("#phBox").addEventListener("click", e => {
@@ -246,7 +255,8 @@ $("#form").addEventListener("submit", e => {
   e.preventDefault();
   const v = id => $(id).value.trim();
   const fields = { name: v("#fName"), cat: $("#fCat").value, where: v("#fWhere"), hours: v("#fHours"), desc: v("#fDesc"), tags: v("#fTags"),
-    accessible: $("#fAcc").checked, name_en: v("#fNameEn"), where_en: v("#fWhereEn"), hours_en: v("#fHoursEn"), desc_en: v("#fDescEn") };
+    accessible: $("#fAcc").checked, lift: $("#fLift").checked, wc: $("#fWc").checked, acc_note: v("#fAccNote"), acc_note_en: v("#fAccNoteEn"),
+    name_en: v("#fNameEn"), where_en: v("#fWhereEn"), hours_en: v("#fHoursEn"), desc_en: v("#fDescEn") };
   if (!fields.name) return;
   let p;
   if (editId) p = data.places.find(x => x.id === editId);

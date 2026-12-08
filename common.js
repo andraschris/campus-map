@@ -30,7 +30,12 @@ window.CM = (() => {
       voiceOn: "🔊 Φωνή", voiceOff: "🔇 Φωνή", mic: "Φωνητική αναζήτηση", listening: "Μιλήστε τώρα…", micFail: "Η φωνητική αναζήτηση δεν είναι διαθέσιμη",
       layerMap: "Χάρτης", layerSat: "Δορυφόρος",
       sayStart: "Πλοήγηση προς {n}. Απόσταση {d}.", sayDist: "{d}. {t}.", sayTurn: "{t}.", sayNear: "Είστε πολύ κοντά. Κοιτάξτε γύρω σας.",
-      sayArrived: "Φτάσατε. {n}.", meters: "μέτρα", sayDir: "Κατεύθυνση {t}."
+      sayArrived: "Φτάσατε. {n}.", meters: "μέτρα", sayDir: "Κατεύθυνση {t}.",
+      voiceGuide: "Φωνητική καθοδήγηση", on: "Ναι", off: "Όχι", qr: "Εμφάνιση QR code", qrHint: "Σκανάρετε με την κάμερα του κινητού για να ανοίξει αυτό το σημείο",
+      download: "Λήψη εικόνας", print: "Εκτύπωση", close: "Κλείσιμο", a11y: "Προσβασιμότητα", bigText: "Μεγάλα γράμματα", contrast: "Υψηλή αντίθεση",
+      onlyAcc: "Μόνο προσβάσιμα σημεία", vibrate: "Δόνηση κατά την άφιξη", readAloud: "🔈 Ανάγνωση", stopRead: "⏹ Διακοπή ανάγνωσης",
+      accEntrance: "Προσβάσιμη είσοδος (ράμπα ή ισόπεδη)", accLift: "Ανελκυστήρας", accWc: "WC για ΑμεΑ", accTitle: "Προσβασιμότητα",
+      a11yNote: "Οι ρυθμίσεις αποθηκεύονται σε αυτή τη συσκευή.", category: "Κατηγορία", description: "Περιγραφή", noVoice: "Η συσκευή δεν υποστηρίζει εκφώνηση"
     },
     en: {
       search: "Search: building, lab, room…", near: "Near me", all: "All", loading: "Loading places…",
@@ -49,7 +54,12 @@ window.CM = (() => {
       voiceOn: "🔊 Voice", voiceOff: "🔇 Voice", mic: "Voice search", listening: "Speak now…", micFail: "Voice search is not available",
       layerMap: "Map", layerSat: "Satellite",
       sayStart: "Navigating to {n}. Distance {d}.", sayDist: "{d}. {t}.", sayTurn: "{t}.", sayNear: "You are very close. Look around you.",
-      sayArrived: "You have arrived. {n}.", meters: "meters", sayDir: "Head {t}."
+      sayArrived: "You have arrived. {n}.", meters: "meters", sayDir: "Head {t}.",
+      voiceGuide: "Voice guidance", on: "On", off: "Off", qr: "Show QR code", qrHint: "Scan with a phone camera to open this place",
+      download: "Download image", print: "Print", close: "Close", a11y: "Accessibility", bigText: "Large text", contrast: "High contrast",
+      onlyAcc: "Accessible places only", vibrate: "Vibrate on arrival", readAloud: "🔈 Read aloud", stopRead: "⏹ Stop reading",
+      accEntrance: "Step-free entrance (ramp or level)", accLift: "Elevator", accWc: "Accessible toilet", accTitle: "Accessibility",
+      a11yNote: "Settings are saved on this device.", category: "Category", description: "Description", noVoice: "This device cannot read text aloud"
     }
   };
   const t = k => T[LANG][k] ?? T.el[k] ?? k;
@@ -195,15 +205,15 @@ window.CM = (() => {
   /* ---------- φωνή ---------- */
   const Voice = (() => {
     const ok = "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
-    let enabled = lsGet("campusmap.voice") !== false, voice = null;
+    let enabled = lsGet("campusmap.voice") === true, voice = null;   // προαιρετική: κλειστή αρχικά
     function pick() {
       if (!ok) return; const want = LANG === "el" ? "el" : "en";
       const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith(want));
       voice = vs.find(v => /premium|enhanced|natural|google/i.test(v.name)) || vs.find(v => v.localService) || vs[0] || null;
     }
     if (ok) { pick(); speechSynthesis.onvoiceschanged = pick; }
-    function say(text, urgent) {
-      if (!ok || !enabled || !text) return;
+    function say(text, urgent, force) {
+      if (!ok || (!enabled && !force) || !text) return;
       if (urgent) try { speechSynthesis.cancel(); } catch (e) {}
       try {
         const u = new SpeechSynthesisUtterance(text);
@@ -225,6 +235,35 @@ window.CM = (() => {
     document.addEventListener("visibilitychange", () => { if (want && document.visibilityState === "visible") on(); });
     return { on, off };
   })();
+
+  /* ---------- ρυθμίσεις προσβασιμότητας (ανά συσκευή) ---------- */
+  const A11y = (() => {
+    const KEY = "campusmap.a11y";
+    let st = { big: false, contrast: false, onlyAcc: false, vibrate: true, ...(lsGet(KEY) || {}) };
+    if (window.matchMedia && matchMedia("(prefers-contrast: more)").matches && lsGet(KEY) === null) st.contrast = true;
+    const apply = () => { const r = document.documentElement; r.classList.toggle("a-big", !!st.big); r.classList.toggle("a-contrast", !!st.contrast); };
+    apply();
+    return { get: k => st[k], set(k, v) { st[k] = v; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} apply(); },
+      buzz(p) { if (st.vibrate && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} } };
+  })();
+
+  /* ---------- QR code (βιβλιοθήκη qrcode-generator) ---------- */
+  function qrMatrix(text) { const q = qrcode(0, "M"); q.addData(text); q.make(); const n = q.getModuleCount(); return { n, dark: (r, c) => q.isDark(r, c) }; }
+  function qrSvg(text) { const m = qrMatrix(text), b = 4, N = m.n + b * 2; let d = "";
+    for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.dark(r, c)) d += `M${c + b} ${r + b}h1v1h-1z`;
+    return `<svg viewBox="0 0 ${N} ${N}" role="img" shape-rendering="crispEdges"><rect width="${N}" height="${N}" fill="#fff"/><path d="${d}" fill="#0f3d5e"/></svg>`; }
+  function qrPng(text, title, sub) {
+    const m = qrMatrix(text), b = 4, sc = 16, N = (m.n + b * 2) * sc, extra = 150;
+    const c = document.createElement("canvas"); c.width = N; c.height = N + extra; const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#0f3d5e";
+    for (let r = 0; r < m.n; r++) for (let k = 0; k < m.n; k++) if (m.dark(r, k)) g.fillRect((k + b) * sc, (r + b) * sc, sc, sc);
+    g.textAlign = "center"; g.font = "800 40px Manrope, system-ui, sans-serif";
+    let tt = title; while (g.measureText(tt).width > N - 40 && tt.length > 4) tt = tt.slice(0, -2) + "…";
+    g.fillText(tt, N / 2, N + 30); g.font = "500 24px Manrope, system-ui, sans-serif"; g.fillStyle = "#5b6b78";
+    let ss = sub; while (g.measureText(ss).width > N - 40 && ss.length > 4) ss = ss.slice(0, -2) + "…";
+    g.fillText(ss, N / 2, N + 80);
+    return new Promise(res => c.toBlob(res, "image/png"));
+  }
 
   /* ---------- σύνδεσμοι προς τις εφαρμογές χαρτών του κινητού ---------- */
   const ua = navigator.userAgent || "";
@@ -271,5 +310,5 @@ window.CM = (() => {
 
   return { DEFAULTS, DATA_FILE, ARRIVE_M, NEAR_M, MAX_ZOOM, CATS, get LANG() { return LANG; }, t, tf, f, setLang, applyI18n, catLabel,
     $, esc, ls, toast, dist, bearing, compass, turn, fmt, norm, Smoother, normalize, newId, loadPublic, makeMap, pinSize, icon, tipOffset, meIcon,
-    Heading, Voice, Wake, mapLinks, sheetDrag, isIOS, isAndroid };
+    Heading, Voice, Wake, A11y, qrSvg, qrPng, mapLinks, sheetDrag, isIOS, isAndroid };
 })();

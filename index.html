@@ -15,7 +15,7 @@
 <div id="map"></div>
 
 <header class="top">
-  <h1><span id="orgName">Χάρτης Πανεπιστημιούπολης</span></h1>
+  <h1><span id="orgName">Χάρτης Πανεπιστημιούπολης</span><button class="a11ybtn" id="a11yBtn" data-i18n-label="a11y">♿ <span data-i18n="a11y">Προσβασιμότητα</span></button></h1>
   <div class="row">
     <input id="q" type="search" data-i18n-ph="search" autocomplete="off" aria-label="Search">
     <button class="iconbtn mic" id="micBtn" data-i18n-label="mic" hidden>🎤</button>
@@ -34,14 +34,36 @@
   <div class="sheet-body" id="sheet"><p class="empty" data-i18n="loading">Φόρτωση σημείων…</p></div>
 </section>
 <div class="toast" id="toast" role="status"></div>
+<div id="live" class="sr-only" aria-live="polite"></div>
+
+<dialog id="a11yDlg" aria-labelledby="a11yTitle">
+  <h2 id="a11yTitle" data-i18n="a11y">Προσβασιμότητα</h2>
+  <label class="toggle"><span data-i18n="bigText">Μεγάλα γράμματα</span><input type="checkbox" data-a="big"></label>
+  <label class="toggle"><span data-i18n="contrast">Υψηλή αντίθεση</span><input type="checkbox" data-a="contrast"></label>
+  <label class="toggle"><span data-i18n="onlyAcc">Μόνο προσβάσιμα σημεία</span><input type="checkbox" data-a="onlyAcc"></label>
+  <label class="toggle"><span data-i18n="voiceGuide">Φωνητική καθοδήγηση</span><input type="checkbox" id="a11yVoice"></label>
+  <label class="toggle"><span data-i18n="vibrate">Δόνηση κατά την άφιξη</span><input type="checkbox" data-a="vibrate"></label>
+  <p class="small-note" data-i18n="a11yNote"></p>
+  <div class="btns"><button class="btn dark wide" id="a11yClose" data-i18n="close">Κλείσιμο</button></div>
+</dialog>
+
+<dialog id="qrDlg" aria-labelledby="qrTitle">
+  <div class="qrbox"><h2 id="qrTitle"></h2><div id="qrSvg"></div><p class="small-note" data-i18n="qrHint"></p><div class="url" id="qrUrl"></div></div>
+  <div class="btns">
+    <button class="btn dark" id="qrDown" data-i18n="download">Λήψη εικόνας</button>
+    <button class="btn" id="qrPrint" data-i18n="print">Εκτύπωση</button>
+    <button class="btn wide" id="qrClose" data-i18n="close">Κλείσιμο</button>
+  </div>
+</dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="common.js"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
-        icon, tipOffset, meIcon, Heading, Voice, Wake, mapLinks, sheetDrag, ARRIVE_M, NEAR_M } = CM;
+        icon, tipOffset, meIcon, Heading, Voice, Wake, A11y, qrSvg, qrPng, mapLinks, sheetDrag, ARRIVE_M, NEAR_M } = CM;
 applyI18n();
 
 let data, map, layer, places = [], filter = "all", selected = null;
@@ -52,7 +74,7 @@ const gps = Smoother();
 /* ---------- εμφάνιση ---------- */
 function visible() {
   const q = norm($("#q").value.trim());
-  let v = places.filter(p => (filter === "all" || p.cat === filter) &&
+  let v = places.filter(p => (filter === "all" || p.cat === filter) && (!A11y.get("onlyAcc") || p.accessible) &&
     (!q || norm([p.name, p.name_en, p.where, p.where_en, p.desc, p.desc_en, CATS[p.cat].label, CATS[p.cat].en, p.tags].join(" ")).includes(q)));
   if (nearOn && me) v = v.slice().sort((a, b) => dist(me, a) - dist(me, b));
   else v = v.slice().sort((a, b) => f(a, "name").localeCompare(f(b, "name"), CM.LANG, { numeric: true }));
@@ -101,11 +123,23 @@ function navState(p) {
 const arrow = rel => `<div class="arrow" style="transform:rotate(${rel}deg)"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="#fff"/></svg></div>`;
 function navBlock(p, s) {
   if (!navOn) return "";
-  const extra = `<div class="navx"><span>${me ? `${t("gps")} ±${me.acc} ${t("m")}` : ""}</span>${Voice.supported ? `<button id="voiceBtn" type="button">${Voice.enabled ? t("voiceOn") : t("voiceOff")}</button>` : ""}</div>`;
+  const extra = me ? `<div class="navx"><span>${t("gps")} ±${me.acc} ${t("m")}</span></div>` : "";
   if (s.k === "wait") return `<div class="nav"><div class="arrow">…</div><div>${t("locating")}</div></div>` + extra;
   if (s.k === "arrived") return `<div class="nav done"><div class="arrow">✓</div><div><strong>${t("arrived")}</strong>${esc(f(p, "where") || "")}</div></div>` + extra;
   if (s.k === "near") return `<div class="nav near">${arrow(s.rel)}<div><strong>${t("nearHere")}</strong>${fmt(s.d)} · ${s.instr} · ${t("lookAround")}</div></div>` + extra;
   return `<div class="nav">${arrow(s.rel)}<div><strong>${fmt(s.d)}</strong>${s.instr} · ${t("approx")} ${Math.max(1, Math.round(s.d / 80))}′ ${t("walk")}</div></div>` + extra;
+}
+function accBlock(p) {
+  const a = [p.accessible && "♿ " + t("accEntrance"), p.lift && "🛗 " + t("accLift"), p.wc && "🚻 " + t("accWc")].filter(Boolean);
+  const note = f(p, "acc_note");
+  if (!a.length && !note) return "";
+  return `<div class="acc" aria-label="${t("accTitle")}">${a.map(x => `<span>${esc(x)}</span>`).join("")}</div>${note ? `<div class="meta">${esc(note)}</div>` : ""}`;
+}
+let reading = false;
+function readText(p) {
+  const parts = [f(p, "name"), catLabel(p.cat), f(p, "where"), f(p, "hours") && t("hours") + ": " + f(p, "hours"),
+    p.accessible && t("accEntrance"), p.lift && t("accLift"), p.wc && t("accWc"), f(p, "acc_note"), f(p, "desc")].filter(Boolean);
+  return parts.map(x => String(x).trim().replace(/[.·;:!]+$/, "")).join(". ") + ".";
 }
 function photoBlock(p, here) {
   return p.photo ? `<figure class="photo"><figcaption>${t(here ? "photoHere" : "photoTitle")}</figcaption><a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="${esc(f(p, "name"))}" loading="lazy"></a></figure>` : "";
@@ -121,14 +155,17 @@ function renderCard() {
     <h2>${esc(f(p, "name"))}</h2>
     ${f(p, "where") ? `<div class="meta">${esc(f(p, "where"))}</div>` : ""}
     ${f(p, "hours") ? `<div class="meta">${t("hours")}: ${esc(f(p, "hours"))}</div>` : ""}
-    ${p.accessible ? `<div class="meta">♿ ${t("accessible")}</div>` : ""}
+    ${accBlock(p)}
     ${f(p, "desc") ? `<p>${esc(f(p, "desc"))}</p>` : ""}
     <div class="btns">
       <button class="btn main wide" id="goBtn">${navOn ? t("stop") : t("go")}</button>
+      ${Voice.supported ? `<button class="btn wide" id="voiceBtn" aria-pressed="${Voice.enabled}">${Voice.enabled ? "🔊" : "🔇"} ${t("voiceGuide")}: ${Voice.enabled ? t("on") : t("off")}</button>` : ""}
       <a class="btn dark wide" href="${L2.native}" target="_blank" rel="noopener">${t("openIn")} ${esc(L2.nativeLabel)}</a>
       ${L2.nativeIsGoogle ? `<a class="btn" href="${L2.apple}" target="_blank" rel="noopener">${t("appleMaps")}</a>` : `<a class="btn" href="${L2.google}" target="_blank" rel="noopener">Google Maps</a>`}
       <a class="btn" href="${L2.waze}" target="_blank" rel="noopener">Waze</a>
-      <button class="btn wide" id="shareBtn">${t("share")}</button>
+      <button class="btn" id="shareBtn">${t("share")}</button>
+      <button class="btn" id="qrBtn">▦ ${t("qr")}</button>
+      ${Voice.supported ? `<button class="btn wide" id="readBtn">${reading ? t("stopRead") : t("readAloud")}</button>` : ""}
     </div>${close ? "" : photoBlock(p)}</div>`;
   lastCard = Date.now();
 }
@@ -147,6 +184,20 @@ function select(id, pan) {
     if (navOn) stopNav();
   }
   drawMarkers(); render(); drawLine(); $("#sheet").scrollTop = 0;
+}
+
+/* ---------- ανακοινώσεις για αναγνώστες οθόνης + δόνηση ---------- */
+let lastK = "", lastLive = 0, lastLiveTxt = "";
+function announce() {
+  if (!navOn || !selected || !me) return;
+  const s = navState(selected), now = Date.now();
+  if (s.k !== lastK) {
+    if (s.k === "near") A11y.buzz(150);
+    if (s.k === "arrived") A11y.buzz([250, 120, 250]);
+    lastK = s.k;
+  }
+  const txt = s.k === "arrived" ? t("arrived") + " " + f(selected, "name") : s.k === "near" ? t("nearHere") + ", " + fmt(s.d) : fmt(s.d) + ", " + s.instr;
+  if (txt !== lastLiveTxt && (now - lastLive > 8000 || s.k !== "far")) { $("#live").textContent = txt; lastLive = now; lastLiveTxt = txt; }
 }
 
 /* ---------- φωνητική καθοδήγηση ---------- */
@@ -199,7 +250,7 @@ function startWatch() {
     if (followCenter) map.panTo(ll, { animate: true });
     else if (navOn && selected && !fitted) { map.fitBounds(L.latLngBounds([ll, [selected.lat, selected.lng]]).pad(.35), { maxZoom: 20 }); fitted = true; }
     drawLine(); drawCone();
-    if (selected) { renderCard(); guide(); } else if (!document.activeElement || !document.activeElement.closest(".sheet")) renderList();
+    if (selected) { renderCard(); guide(); announce(); } else if (!document.activeElement || !document.activeElement.closest(".sheet")) renderList();
   }, err => {
     /* μόνο η άρνηση άδειας σταματά την πλοήγηση· ένα στιγμιαίο σφάλμα GPS (π.χ. κοντά σε κτίρια) απλώς περιμένει την επόμενη μέτρηση */
     if (err.code === 1) { toast(t("geoDenied"), 4000); stopAll(); }
@@ -232,7 +283,7 @@ async function setFollow(on) {
 }
 async function startNav() {
   Voice.unlock();                       // μέσα στο πάτημα: ξεκλειδώνει τη φωνή στο iPhone
-  navOn = true; fitted = false; resetGuide(); Wake.on();
+  navOn = true; fitted = false; resetGuide(); lastK = ""; Wake.on();
   startWatch(); render(); if (me) guide();
   await setFollow(true);
 }
@@ -282,14 +333,51 @@ $("#sheet").addEventListener("click", async e => {
   const id = e.target.closest("button")?.id;
   if (id === "backBtn") select(null);
   if (id === "goBtn") navOn ? stopNav() : startNav();
-  if (id === "voiceBtn") { Voice.setEnabled(!Voice.enabled); if (Voice.enabled) { Voice.unlock(); G.started = false; guide(); } renderCard(); }
+  if (id === "voiceBtn") { Voice.setEnabled(!Voice.enabled); if (Voice.enabled) { Voice.unlock(); G.started = false; guide(); } renderCard(); $("#voiceBtn")?.focus(); }
+  if (id === "readBtn") {
+    if (reading) { reading = false; try { speechSynthesis.cancel(); } catch (err) {} }
+    else { reading = true; Voice.say(readText(selected), true, true); setTimeout(() => { reading = false; if (selected) renderCard(); }, Math.min(30000, readText(selected).length * 80)); }
+    renderCard(); $("#readBtn")?.focus();
+  }
+  if (id === "qrBtn") openQr(selected);
   if (id === "shareBtn") {
-    const url = location.origin + location.pathname + (CM.LANG === "en" ? "?lang=en" : "") + "#" + encodeURIComponent(selected.id);
+    const url = placeUrl(selected);
     try { if (navigator.share) { await navigator.share({ title: f(selected, "name"), url }); return; } } catch (err) { if (err.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(url); toast(t("copied")); } catch (err) { toast(url, 6000); }
   }
 });
 $("#sheet").addEventListener("keydown", e => { const it = e.target.closest(".item"); if (it && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(it.dataset.id, true); } });
+/* ---------- QR code σημείου ---------- */
+const placeUrl = p => location.origin + location.pathname + (CM.LANG === "en" ? "?lang=en" : "") + "#" + encodeURIComponent(p.id);
+let qrFor = null;
+function openQr(p) {
+  qrFor = p; const url = placeUrl(p);
+  $("#qrTitle").textContent = f(p, "name");
+  try { $("#qrSvg").innerHTML = qrSvg(url); $("#qrSvg svg").setAttribute("aria-label", "QR: " + f(p, "name")); } catch (e) { $("#qrSvg").textContent = "QR library not loaded"; }
+  $("#qrUrl").textContent = url; $("#qrDlg").showModal();
+}
+$("#qrClose").addEventListener("click", () => $("#qrDlg").close());
+$("#qrPrint").addEventListener("click", () => window.print());
+$("#qrDown").addEventListener("click", async () => {
+  const p = qrFor; if (!p) return;
+  const blob = await qrPng(placeUrl(p), f(p, "name"), f(p, "where") || f(data.settings, "name"));
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "QR-" + p.id + ".png";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+});
+
+/* ---------- ρυθμίσεις προσβασιμότητας ---------- */
+$("#a11yBtn").addEventListener("click", () => {
+  document.querySelectorAll("#a11yDlg [data-a]").forEach(i => i.checked = !!A11y.get(i.dataset.a));
+  $("#a11yVoice").checked = Voice.enabled; $("#a11yVoice").disabled = !Voice.supported;
+  $("#a11yDlg").showModal();
+});
+$("#a11yDlg").addEventListener("change", e => {
+  const i = e.target;
+  if (i.dataset.a) { A11y.set(i.dataset.a, i.checked); if (i.dataset.a === "onlyAcc") { selected = null; refresh(); } if (i.dataset.a === "big" || i.dataset.a === "contrast") { map.invalidateSize(); drawMarkers(); } }
+  if (i.id === "a11yVoice") { Voice.setEnabled(i.checked); if (i.checked) Voice.unlock(); render(); }
+});
+$("#a11yClose").addEventListener("click", () => $("#a11yDlg").close());
+
 window.addEventListener("hashchange", () => { const h = decodeURIComponent(location.hash.slice(1)); if (h && (!selected || selected.id !== h)) select(h, true); });
 
 document.addEventListener("visibilitychange", async () => {

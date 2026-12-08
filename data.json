@@ -97,7 +97,8 @@
       "lng": 22.803957,
       "name": "Αμφιθέατρο Πληροφορικής",
       "cat": "hall",
-      "accessible": true
+      "accessible": true,
+      "photo": "photos/amfitheatro-pliroforikis-or6-pr1t.jpg"
     }
   ]
 }

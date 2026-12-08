@@ -90,6 +90,14 @@
       "name": "Γραφείο κ. Τσαγκάρη (Προέδρου ΜΠΔ)",
       "cat": "office",
       "tags": "Καθηγητές"
+    },
+    {
+      "id": "amfitheatro-pliroforikis-or6",
+      "lat": 40.65606,
+      "lng": 22.803957,
+      "name": "Αμφιθέατρο Πληροφορικής",
+      "cat": "hall",
+      "accessible": true
     }
   ]
 }

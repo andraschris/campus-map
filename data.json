@@ -1,6 +1,7 @@
 {
   "settings": {
     "name": "Χάρτης Πανεπιστημιούπολης",
+    "name_en": "Campus Map",
     "center": [
       40.6574,
       22.803
@@ -73,6 +74,14 @@
       "cat": "hall",
       "lat": 40.656988,
       "lng": 22.802269
+    },
+    {
+      "id": "estiatorio-prosopikoy-bn2",
+      "lat": 40.657698,
+      "lng": 22.803798,
+      "name": "Εστιατόριο προσωπικού",
+      "cat": "food",
+      "accessible": true
     }
   ]
 }

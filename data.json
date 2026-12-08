@@ -124,6 +124,13 @@
       "tags": "Events",
       "accessible": true,
       "name_en": "Alexander Amphitheatre"
+    },
+    {
+      "id": "kylikeio-luf",
+      "lat": 40.65817,
+      "lng": 22.802585,
+      "name": "Κυλικείο",
+      "cat": "food"
     }
   ]
 }

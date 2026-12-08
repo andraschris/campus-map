@@ -154,15 +154,56 @@ window.CM = (() => {
   }
 
   /* ---------- χάρτης ---------- */
+  /* ---------- υπόβαθρα χάρτη ---------- */
+  const CARTO = "https://{s}.basemaps.cartocdn.com/rastertiles/";
+  const BASEMAPS = {
+    street: { el: "Οδικός", en: "Street", ico: "🗺️",
+      layers: () => [L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, attribution: "© OpenStreetMap" })] },
+    light: { el: "Απλός (καθαρός)", en: "Clean", ico: "🧭",
+      layers: () => [L.tileLayer(CARTO + "voyager/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: MAX_ZOOM, maxNativeZoom: 20, attribution: "© OpenStreetMap © CARTO" })] },
+    sat: { el: "Δορυφορικός", en: "Satellite", ico: "🛰️",
+      layers: () => [L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, attribution: "Imagery © Esri, Maxar" })] },
+    hybrid: { el: "Υβριδικός (δορυφόρος + ονόματα)", en: "Hybrid (satellite + labels)", ico: "🏙️",
+      layers: () => [L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, attribution: "Imagery © Esri, Maxar" }),
+                     L.tileLayer(CARTO + "voyager_only_labels/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: MAX_ZOOM, maxNativeZoom: 20, attribution: "© CARTO" })] },
+    topo: { el: "Τοπογραφικός", en: "Topographic", ico: "⛰️",
+      layers: () => [L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { subdomains: "abc", maxZoom: MAX_ZOOM, maxNativeZoom: 17, attribution: "© OpenStreetMap © OpenTopoMap" })] },
+    dark: { el: "Σκοτεινός", en: "Dark", ico: "🌙",
+      layers: () => [L.tileLayer(CARTO + "dark_all/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: MAX_ZOOM, maxNativeZoom: 20, attribution: "© OpenStreetMap © CARTO" })] }
+  };
   function makeMap(settings) {
     const map = L.map("map", { zoomControl: false, maxZoom: MAX_ZOOM, rotate: true, bearing: 0, touchRotate: false, shiftKeyRotate: false, rotateControl: false })
       .setView(settings.center, settings.zoom);
-    const street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, attribution: "© OpenStreetMap" });
-    const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, attribution: "Imagery © Esri, Maxar" });
-    street.addTo(map);
     L.control.zoom({ position: "topright" }).addTo(map);
-    L.control.layers({ [t("layerMap")]: street, [t("layerSat")]: sat }, null, { position: "topright" }).addTo(map);
+    let current = [], key = null;
+    map.setBase = k => {
+      if (!BASEMAPS[k]) k = "street";
+      current.forEach(l => map.removeLayer(l));
+      current = BASEMAPS[k].layers(); current.forEach(l => l.addTo(map).bringToBack());
+      key = k; try { localStorage.setItem("campusmap.base", JSON.stringify(k)); } catch (e) {}
+      document.documentElement.classList.toggle("base-dark", k === "sat" || k === "hybrid" || k === "dark");
+    };
+    map.getBase = () => key;
+    map.setBase(lsGet("campusmap.base") || "street");
+    layerPicker(map);
     return map;
+  }
+  /* κουμπί επιλογής προβολής – μεγάλο και εμφανές, για κινητά και υπολογιστές */
+  function layerPicker(map) {
+    const btn = document.createElement("button");
+    btn.className = "fab layerfab"; btn.type = "button"; btn.innerHTML = '<span aria-hidden="true">🗺️</span>';
+    const lbl = LANG === "en" ? "Map view" : "Προβολή χάρτη"; btn.title = lbl; btn.setAttribute("aria-label", lbl); btn.setAttribute("aria-haspopup", "dialog");
+    const dlg = document.createElement("dialog"); dlg.className = "layerdlg"; dlg.setAttribute("aria-label", lbl);
+    const draw = () => { dlg.innerHTML = `<h2>${lbl}</h2><div class="layergrid">` + Object.entries(BASEMAPS).map(([k, b]) =>
+        `<button type="button" class="layeropt${map.getBase() === k ? " on" : ""}" data-k="${k}" aria-pressed="${map.getBase() === k}"><span class="li" aria-hidden="true">${b.ico}</span>${LANG === "en" ? b.en : b.el}</button>`).join("") +
+        `</div><div class="btns"><button type="button" class="btn wide" data-close>${LANG === "en" ? "Close" : "Κλείσιμο"}</button></div>`; };
+    btn.addEventListener("click", () => { draw(); dlg.showModal(); });
+    dlg.addEventListener("click", e => {
+      if (e.target === dlg || e.target.closest("[data-close]")) return dlg.close();
+      const o = e.target.closest(".layeropt"); if (!o) return;
+      map.setBase(o.dataset.k); dlg.close();
+    });
+    document.body.appendChild(btn); document.body.appendChild(dlg);
   }
   /* μέγεθος πινέζας ανάλογα με το zoom – η μύτη της είναι ακριβώς στο σημείο */
   const pinSize = z => z <= 16 ? 16 : z === 17 ? 20 : z === 18 ? 24 : z === 19 ? 28 : 32;
@@ -309,6 +350,6 @@ window.CM = (() => {
   }
 
   return { DEFAULTS, DATA_FILE, ARRIVE_M, NEAR_M, MAX_ZOOM, CATS, get LANG() { return LANG; }, t, tf, f, setLang, applyI18n, catLabel,
-    $, esc, ls, toast, dist, bearing, compass, turn, fmt, norm, Smoother, normalize, newId, loadPublic, makeMap, pinSize, icon, tipOffset, meIcon,
+    BASEMAPS, $, esc, ls, toast, dist, bearing, compass, turn, fmt, norm, Smoother, normalize, newId, loadPublic, makeMap, pinSize, icon, tipOffset, meIcon,
     Heading, Voice, Wake, A11y, qrSvg, qrPng, mapLinks, sheetDrag, isIOS, isAndroid };
 })();

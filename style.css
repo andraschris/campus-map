@@ -128,3 +128,14 @@ html.a-contrast .acc span{background:#fff;border:2px solid #000;color:#000}
 .qrbox .url{font-size:13px;color:var(--mute);word-break:break-all}
 @media print{body>*:not(#qrDlg){display:none!important}#qrDlg{position:static;box-shadow:none;width:auto}#qrDlg .btns{display:none}.qrbox svg{width:9cm}}
 @media(max-width:430px){.a11ybtn span{display:none}.top h1 .a11ybtn{font-size:18px;padding:4px 10px}}
+
+/* επιλογή προβολής χάρτη */
+.layerfab{top:calc(var(--st) + 326px);font-size:22px}
+@media(min-width:820px){.layerfab{top:calc(var(--st) + 186px)}}
+.layerdlg h2{margin:0 0 12px}
+.layergrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.layeropt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:84px;border:2px solid var(--line);border-radius:14px;background:#fff;font-weight:800;font-size:14px;cursor:pointer;padding:8px;text-align:center}
+.layeropt .li{font-size:28px;line-height:1}
+.layeropt.on{border-color:var(--acc);background:#fff4ea}
+.layeropt:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+html.base-dark .leaflet-tooltip.lbl{background:#fff;color:#14202b}

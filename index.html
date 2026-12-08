@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Χάρτης Πανεπιστημιούπολης</title>
-<meta name="description" content="Βρείτε κτίρια, εργαστήρια και αίθουσες της πανεπιστημιούπολης και πλοηγηθείτε ως εκεί με το κινητό σας.">
+<meta name="description" content="Βρείτε κτίρια, εργαστήρια και αίθουσες της πανεπιστημιούπολης και πλοηγηθείτε ως εκεί με το κινητό σας. Find campus buildings, labs and rooms and walk there with your phone.">
 <meta name="theme-color" content="#0f3d5e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -15,42 +15,50 @@
 <div id="map"></div>
 
 <header class="top">
-  <h1 id="orgName">Χάρτης Πανεπιστημιούπολης</h1>
+  <h1><span id="orgName">Χάρτης Πανεπιστημιούπολης</span></h1>
   <div class="row">
-    <input id="q" type="search" placeholder="Αναζήτηση: κτίριο, εργαστήριο, αίθουσα…" autocomplete="off" aria-label="Αναζήτηση">
-    <button class="iconbtn" id="nearBtn" aria-pressed="false" title="Ταξινόμηση κατά απόσταση από εμένα">Κοντά μου</button>
+    <input id="q" type="search" data-i18n-ph="search" autocomplete="off" aria-label="Search">
+    <button class="iconbtn" id="nearBtn" aria-pressed="false" data-i18n="near">Κοντά μου</button>
+    <button class="iconbtn" id="langBtn" data-i18n="lang" aria-label="Language">EN</button>
   </div>
   <div class="chips" id="chips"></div>
 </header>
 
+<button class="fab" id="fab" data-i18n-label="compassBtn" aria-pressed="false">
+  <svg id="needle" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path class="n" d="M12 2l4 10h-8z" fill="#c62828"/><path class="s" d="M12 22l-4-10h8z" fill="#90a4ae"/></svg>
+</button>
+
 <section class="sheet" id="sheetBox">
-  <button class="grip" id="grip" aria-label="Μεγάλωμα / μίκρεμα λίστας"></button>
-  <div class="sheet-body" id="sheet"><p class="empty">Φόρτωση σημείων…</p></div>
+  <button class="grip" id="grip" data-i18n-label="sheet"></button>
+  <div class="sheet-body" id="sheet"><p class="empty" data-i18n="loading">Φόρτωση σημείων…</p></div>
 </section>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="common.js"></script>
 <script>
 {
-const { CATS, $, esc, toast, dist, bearing, compass, fmt, norm, loadPublic, makeMap, icon, meIcon, mapLinks, ARRIVE_M } = CM;
+const { CATS, t, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, loadPublic, makeMap, icon, meIcon, Heading, mapLinks, ARRIVE_M } = CM;
+applyI18n();
 
 let data, map, layer, places = [], filter = "all", selected = null;
 let me = null, watchId = null, navOn = false, nearOn = false, meMarker = null, meCircle = null, line = null, fitted = false;
+let follow = false, followCenter = false, lastCard = 0;
 
 /* ---------- εμφάνιση ---------- */
 function visible() {
   const q = norm($("#q").value.trim());
   let v = places.filter(p => (filter === "all" || p.cat === filter) &&
-    (!q || norm([p.name, p.where, p.desc, CATS[p.cat].label, p.tags].join(" ")).includes(q)));
+    (!q || norm([p.name, p.name_en, p.where, p.where_en, p.desc, p.desc_en, CATS[p.cat].label, CATS[p.cat].en, p.tags].join(" ")).includes(q)));
   if (nearOn && me) v = v.slice().sort((a, b) => dist(me, a) - dist(me, b));
-  else v = v.slice().sort((a, b) => a.name.localeCompare(b.name, "el"));
+  else v = v.slice().sort((a, b) => f(a, "name").localeCompare(f(b, "name"), CM.LANG));
   return v;
 }
 
 function drawChips() {
-  const used = Object.entries(CATS).filter(([k]) => places.some(p => p.cat === k));
-  $("#chips").innerHTML = [["all", "Όλα"], ...used.map(([k, v]) => [k, v.label])]
+  const used = Object.keys(CATS).filter(k => places.some(p => p.cat === k));
+  $("#chips").innerHTML = [["all", t("all")], ...used.map(k => [k, catLabel(k)])]
     .map(([k, l]) => `<button class="chip${filter === k ? " on" : ""}" data-k="${k}">${esc(l)}</button>`).join("");
 }
 
@@ -58,52 +66,57 @@ function drawMarkers() {
   layer.clearLayers();
   for (const p of visible()) {
     const sel = selected && selected.id === p.id;
-    const m = L.marker([p.lat, p.lng], { icon: icon(p, sel), zIndexOffset: sel ? 1000 : 0, title: p.name }).addTo(layer);
-    m.bindTooltip(p.name, { className: "lbl", direction: "top", offset: [0, -30], permanent: sel });
+    const m = L.marker([p.lat, p.lng], { icon: icon(p, sel), zIndexOffset: sel ? 1000 : 0, title: f(p, "name") }).addTo(layer);
+    m.bindTooltip(f(p, "name"), { className: "lbl", direction: "top", offset: [0, -30], permanent: sel });
     m.on("click", () => select(p.id, true));
   }
 }
 
 function renderList() {
   const v = visible();
-  const head = places.length ? `<div class="count">${v.length} από ${places.length} σημεία${nearOn && me ? " · κατά απόσταση" : ""}</div>` : "";
+  const head = places.length ? `<div class="count">${v.length} ${t("of")} ${places.length} ${t("points")}${nearOn && me ? " · " + t("byDist") : ""}</div>` : "";
   $("#sheet").innerHTML = head + (v.length ? v.map(p => {
     const c = CATS[p.cat];
     return `<div class="item" data-id="${esc(p.id)}" tabindex="0" role="button">
       <div class="dot" style="background:${c.c}">${c.i}</div>
-      <div><b>${esc(p.name)}</b><span>${esc(p.where || c.label)}</span></div>
+      <div><b>${esc(f(p, "name"))}</b><span>${esc(f(p, "where") || catLabel(p.cat))}</span></div>
       ${me ? `<em>${fmt(dist(me, p))}</em>` : ""}</div>`;
-  }).join("") : `<p class="empty">${places.length ? "Δεν βρέθηκε κάτι. Δοκιμάστε άλλη λέξη ή «Όλα»." : "Δεν έχουν καταχωριστεί ακόμη σημεία."}</p>`);
+  }).join("") : `<p class="empty">${places.length ? t("none") : t("empty")}</p>`);
+}
+
+function navBlock(p) {
+  if (!navOn) return "";
+  if (!me) return `<div class="nav"><div class="arrow">…</div><div>${t("locating")}</div></div>`;
+  const d = dist(me, p), b = bearing(me, p), h = Heading.value;
+  if (d <= ARRIVE_M) return `<div class="nav"><div class="arrow">✓</div><div><strong>${t("arrived")}</strong>${esc(f(p, "where") || "")}</div></div>`;
+  const rel = h === null ? b : (b - h + 360) % 360;
+  const label = h === null ? compass(b) : turn(rel);
+  return `<div class="nav"><div class="arrow" style="transform:rotate(${rel}deg)"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="#fff"/></svg></div>
+    <div><strong>${fmt(d)}</strong>${label} · ${t("approx")} ${Math.max(1, Math.round(d / 80))}′ ${t("walk")}</div></div>`;
+}
+function photoBlock(p, here) {
+  return p.photo ? `<figure class="photo"><figcaption>${t(here ? "photoHere" : "photoTitle")}</figcaption><a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="${esc(f(p, "name"))}" loading="lazy"></a></figure>` : "";
 }
 
 function renderCard() {
   const p = selected, c = CATS[p.cat], L2 = mapLinks(p);
-  let nav = "";
-  if (navOn) {
-    if (!me) nav = `<div class="nav"><div class="arrow">…</div><div>Εντοπισμός της θέσης σας…</div></div>`;
-    else {
-      const d = dist(me, p), b = bearing(me, p);
-      nav = d <= ARRIVE_M
-        ? `<div class="nav"><div class="arrow">✓</div><div><strong>Φτάσατε!</strong>${esc(p.where || "")}</div></div>`
-        : `<div class="nav"><div class="arrow" style="transform:rotate(${b}deg)"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="#fff"/></svg></div>
-           <div><strong>${fmt(d)}</strong>${compass(b)} · περίπου ${Math.max(1, Math.round(d / 80))}′ με τα πόδια</div></div>`;
-    }
-  }
+  const arrived = navOn && me && dist(me, p) <= ARRIVE_M;
   $("#sheet").innerHTML = `<div class="card">
-    <button class="back" id="backBtn">← Όλα τα σημεία</button>${nav}
-    <div class="cat" style="color:${c.c}">${esc(c.label)}</div>
-    <h2>${esc(p.name)}</h2>
-    ${p.where ? `<div class="meta">${esc(p.where)}</div>` : ""}
-    ${p.hours ? `<div class="meta">Ωράριο: ${esc(p.hours)}</div>` : ""}
-    ${p.accessible ? `<div class="meta">♿ Προσβάσιμο σε άτομα με αναπηρία</div>` : ""}
-    ${p.desc ? `<p>${esc(p.desc)}</p>` : ""}
+    <button class="back" id="backBtn">${t("back")}</button>${navBlock(p)}${arrived ? photoBlock(p, true) : ""}
+    <div class="cat" style="color:${c.c}">${esc(catLabel(p.cat))}</div>
+    <h2>${esc(f(p, "name"))}</h2>
+    ${f(p, "where") ? `<div class="meta">${esc(f(p, "where"))}</div>` : ""}
+    ${f(p, "hours") ? `<div class="meta">${t("hours")}: ${esc(f(p, "hours"))}</div>` : ""}
+    ${p.accessible ? `<div class="meta">♿ ${t("accessible")}</div>` : ""}
+    ${f(p, "desc") ? `<p>${esc(f(p, "desc"))}</p>` : ""}
     <div class="btns">
-      <button class="btn main wide" id="goBtn">${navOn ? "Τέλος πλοήγησης" : "Οδήγησέ με εδώ"}</button>
-      <a class="btn dark wide" href="${L2.native}" target="_blank" rel="noopener">Άνοιγμα σε ${esc(L2.nativeLabel)}</a>
-      ${L2.nativeLabel !== "Google Maps" ? `<a class="btn" href="${L2.google}" target="_blank" rel="noopener">Google Maps</a>` : `<a class="btn" href="${L2.apple}" target="_blank" rel="noopener">Apple Χάρτες</a>`}
+      <button class="btn main wide" id="goBtn">${navOn ? t("stop") : t("go")}</button>
+      <a class="btn dark wide" href="${L2.native}" target="_blank" rel="noopener">${t("openIn")} ${esc(L2.nativeLabel)}</a>
+      ${L2.nativeIsGoogle ? `<a class="btn" href="${L2.apple}" target="_blank" rel="noopener">${t("appleMaps")}</a>` : `<a class="btn" href="${L2.google}" target="_blank" rel="noopener">Google Maps</a>`}
       <a class="btn" href="${L2.waze}" target="_blank" rel="noopener">Waze</a>
-      <button class="btn wide" id="shareBtn">Κοινοποίηση συνδέσμου</button>
-    </div></div>`;
+      <button class="btn wide" id="shareBtn">${t("share")}</button>
+    </div>${arrived ? "" : photoBlock(p)}</div>`;
+  lastCard = Date.now();
 }
 
 const render = () => selected ? renderCard() : renderList();
@@ -112,8 +125,8 @@ function refresh() { drawChips(); drawMarkers(); render(); drawLine(); }
 function select(id, pan) {
   selected = places.find(p => p.id === id) || null;
   if (selected) {
-    history.replaceState(null, "", "#" + encodeURIComponent(selected.id));
-    if (pan) map.flyTo([selected.lat, selected.lng], Math.max(map.getZoom(), 18), { duration: .6 });
+    history.replaceState(null, "", location.pathname + location.search + "#" + encodeURIComponent(selected.id));
+    if (pan && !followCenter) map.flyTo([selected.lat, selected.lng], Math.max(map.getZoom(), 18), { duration: .6 });
     $("#sheetBox").classList.remove("small", "big");
   } else {
     history.replaceState(null, "", location.pathname + location.search);
@@ -122,47 +135,85 @@ function select(id, pan) {
   drawMarkers(); render(); drawLine(); $("#sheet").scrollTop = 0;
 }
 
-/* ---------- θέση χρήστη ---------- */
+/* ---------- θέση και κατεύθυνση χρήστη ---------- */
 function drawLine() {
   if (line) { map.removeLayer(line); line = null; }
   if (navOn && me && selected) line = L.polyline([[me.lat, me.lng], [selected.lat, selected.lng]], { color: "#f08a24", weight: 5, dashArray: "8 10" }).addTo(map);
 }
+const mapBearing = () => (map && map.getBearing) ? map.getBearing() : 0;
+function drawCone() {
+  const w = meMarker && meMarker.getElement() && meMarker.getElement().querySelector(".mewrap"); if (!w) return;
+  const h = Heading.value;
+  w.classList.toggle("dir", h !== null);
+  if (h !== null) w.querySelector(".cone").style.transform = `rotate(${h + mapBearing()}deg)`;
+}
+function onHeading(h) {
+  if (follow) map.setBearing(-h);
+  $("#needle").style.transform = `rotate(${mapBearing()}deg)`;
+  drawCone();
+  if (selected && navOn && Date.now() - lastCard > 500) renderCard();
+}
 function startWatch() {
   if (watchId !== null) return;
-  if (!("geolocation" in navigator)) { toast("Η συσκευή δεν υποστηρίζει εντοπισμό θέσης"); return; }
+  if (!("geolocation" in navigator)) { toast(t("noGeo")); return; }
   watchId = navigator.geolocation.watchPosition(pos => {
     me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    Heading.fromGps(pos.coords);
     const ll = [me.lat, me.lng];
-    if (!meMarker) { meMarker = L.marker(ll, { icon: meIcon(), zIndexOffset: 2000 }).addTo(map);
-      meCircle = L.circle(ll, { radius: pos.coords.accuracy, color: "#1a73e8", weight: 1, fillOpacity: .08 }).addTo(map); }
+    if (!meMarker) { meMarker = L.marker(ll, { icon: meIcon(), zIndexOffset: 2000, interactive: false }).addTo(map);
+      meCircle = L.circle(ll, { radius: pos.coords.accuracy, color: "#1a73e8", weight: 1, fillOpacity: .08, interactive: false }).addTo(map); }
     else { meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(pos.coords.accuracy); }
-    if (navOn && selected && !fitted) { map.fitBounds(L.latLngBounds([ll, [selected.lat, selected.lng]]).pad(.35)); fitted = true; }
-    drawLine();
+    if (followCenter) map.panTo(ll, { animate: true });
+    else if (navOn && selected && !fitted) { map.fitBounds(L.latLngBounds([ll, [selected.lat, selected.lng]]).pad(.35)); fitted = true; }
+    drawLine(); drawCone();
     if (selected) renderCard(); else if (!document.activeElement || !document.activeElement.closest(".sheet")) renderList();
   }, err => {
-    toast(err.code === 1 ? "Επιτρέψτε την πρόσβαση στην τοποθεσία από τις ρυθμίσεις του browser" : "Δεν βρέθηκε η θέση σας. Δοκιμάστε σε ανοιχτό χώρο.", 4000);
-    stopWatch();
+    toast(err.code === 1 ? t("geoDenied") : t("geoFail"), 4000);
+    stopAll();
   }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
 }
-function stopWatch() {
+function stopAll() {
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-  watchId = null; navOn = false; nearOn = false; me = null;
+  watchId = null; navOn = false; nearOn = false; me = null; setFollow(false);
   if (meMarker) { map.removeLayer(meMarker); map.removeLayer(meCircle); meMarker = meCircle = null; }
   $("#nearBtn").classList.remove("on"); $("#nearBtn").setAttribute("aria-pressed", "false");
   drawLine(); render();
 }
-function startNav() { navOn = true; fitted = false; startWatch(); render(); }
-function stopNav() { navOn = false; drawLine(); if (!nearOn) stopWatch(); else render(); }
+const needWatch = () => navOn || nearOn || follow;
+
+/* περιστροφή χάρτη: πρέπει να ξεκινά από πάτημα κουμπιού (απαίτηση iPhone) */
+async function setFollow(on) {
+  if (on) {
+    startWatch();
+    const ok = await Heading.start(onHeading);
+    follow = true; followCenter = true;
+    if (me) map.setView([me.lat, me.lng], Math.max(map.getZoom(), 18));
+    toast(ok ? t("follow") : t("noCompass"), 3000);
+  } else {
+    follow = false; followCenter = false;
+    if (!navOn) Heading.stop();
+    if (map && map.setBearing) map.setBearing(0);
+    $("#needle").style.transform = "rotate(0deg)"; drawCone();
+  }
+  $("#fab").classList.toggle("on", follow); $("#fab").setAttribute("aria-pressed", follow);
+}
+async function startNav() { navOn = true; fitted = false; startWatch(); render(); await setFollow(true); }
+function stopNav() { navOn = false; drawLine(); setFollow(false); if (!needWatch()) stopAll(); else render(); }
 
 /* ---------- συμβάντα ---------- */
+$("#fab").addEventListener("click", () => {
+  if (!follow) setFollow(true);
+  else if (!followCenter && me) { followCenter = true; map.setView([me.lat, me.lng]); }
+  else { setFollow(false); if (!needWatch()) stopAll(); }
+});
+$("#langBtn").addEventListener("click", () => setLang(CM.LANG === "el" ? "en" : "el"));
 $("#q").addEventListener("input", () => { if (selected) { selected = null; if (navOn) stopNav(); } refresh(); $("#sheetBox").classList.remove("small"); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { const v = visible(); if (v.length === 1) select(v[0].id, true); e.target.blur(); } });
 $("#chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; filter = b.dataset.k; selected = null; refresh(); });
 $("#nearBtn").addEventListener("click", () => {
   nearOn = !nearOn;
   $("#nearBtn").classList.toggle("on", nearOn); $("#nearBtn").setAttribute("aria-pressed", nearOn);
-  if (nearOn) { startWatch(); toast("Τα σημεία ταξινομούνται κατά απόσταση από εσάς"); }
-  else if (!navOn) stopWatch();
+  if (nearOn) { startWatch(); toast(t("sorted")); } else if (!needWatch()) stopAll();
   render();
 });
 $("#grip").addEventListener("click", () => { const s = $("#sheetBox");
@@ -175,9 +226,9 @@ $("#sheet").addEventListener("click", async e => {
   if (id === "backBtn") select(null);
   if (id === "goBtn") navOn ? stopNav() : startNav();
   if (id === "shareBtn") {
-    const url = location.origin + location.pathname + "#" + encodeURIComponent(selected.id);
-    try { if (navigator.share) { await navigator.share({ title: selected.name, text: selected.name, url }); return; } } catch (err) { if (err.name === "AbortError") return; }
-    try { await navigator.clipboard.writeText(url); toast("Ο σύνδεσμος αντιγράφηκε"); } catch (err) { toast(url, 6000); }
+    const url = location.origin + location.pathname + (CM.LANG === "en" ? "?lang=en" : "") + "#" + encodeURIComponent(selected.id);
+    try { if (navigator.share) { await navigator.share({ title: f(selected, "name"), url }); return; } } catch (err) { if (err.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(url); toast(t("copied")); } catch (err) { toast(url, 6000); }
   }
 });
 $("#sheet").addEventListener("keydown", e => { const it = e.target.closest(".item"); if (it && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(it.dataset.id, true); } });
@@ -194,9 +245,10 @@ document.addEventListener("visibilitychange", async () => {
 (async () => {
   data = await loadPublic();
   places = data.places;
-  document.title = data.settings.name; $("#orgName").textContent = data.settings.name;
+  const title = f(data.settings, "name"); document.title = title; $("#orgName").textContent = title;
   map = makeMap(data.settings);
   layer = L.layerGroup().addTo(map);
+  map.on("dragstart", () => { followCenter = false; });
   refresh();
   const h = decodeURIComponent(location.hash.slice(1));
   if (h && places.some(p => p.id === h)) { select(h, false); map.setView([selected.lat, selected.lng], 18); }

@@ -59,7 +59,20 @@ button,input,select,textarea{font:inherit;color:inherit}
 .pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 6px #0006;display:grid;place-items:center}
 .pin i{transform:rotate(45deg);color:#fff;font-style:normal;font-weight:800;font-size:12px}
 .pin.sel{box-shadow:0 0 0 4px var(--acc),0 2px 6px #0006}
-.me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px #1a73e855}
+.mewrap{position:relative;width:60px;height:60px;display:grid;place-items:center}
+.me{position:relative;z-index:1;width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px #1a73e855}
+.cone{position:absolute;left:50%;top:0;width:0;height:0;margin-left:-16px;border-left:16px solid transparent;border-right:16px solid transparent;border-bottom:30px solid #1a73e866;transform-origin:50% 30px;display:none}
+.mewrap.dir .cone{display:block}
+/* κουμπί πυξίδας πάνω στον χάρτη */
+.fab{position:fixed;z-index:550;right:10px;top:calc(var(--st) + 238px);width:46px;height:46px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 8px #0004;display:grid;place-items:center;cursor:pointer}
+.fab svg{transition:transform .3s}
+.fab.on{background:#1a73e8}.fab.on path.n{fill:#fff}.fab.on path.s{fill:#ffffff88}
+@media(min-width:820px){.fab{top:calc(var(--st) + 88px)}}
+/* φωτογραφία προορισμού */
+.photo{margin:10px 0 4px}
+.photo figcaption{font-size:13px;font-weight:800;color:var(--mute);margin-bottom:6px}
+.photo img{display:block;width:100%;max-height:46vh;object-fit:cover;border-radius:12px;background:var(--soft)}
+.nav+.photo img,.arrivedphoto img{max-height:60vh}
 .leaflet-tooltip.lbl{background:#fff;border:0;border-radius:6px;padding:2px 6px;font:700 12px Manrope,system-ui,sans-serif;box-shadow:0 1px 4px #0003}
 
 /* διάλογοι, μηνύματα */

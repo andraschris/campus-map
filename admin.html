@@ -15,6 +15,11 @@
 .tools{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
 .tools .iconbtn{height:42px;font-size:14px}
 .tools .iconbtn.pri{background:var(--acc);color:#fff}
+details{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px}
+summary{font-weight:800;padding:8px 0;cursor:pointer}
+.ph{margin-top:6px;display:grid;gap:8px}
+.ph img{width:100%;max-height:220px;object-fit:cover;border-radius:10px;background:var(--soft)}
+.ph .btns{margin:0}
 </style>
 </head>
 <body>
@@ -43,7 +48,7 @@
 <dialog id="loginDlg">
   <form id="loginForm">
     <h2>Σύνδεση διαχειριστή</h2>
-    <p class="meta">Τα σημεία αποθηκεύονται στο αρχείο <b>data.json</b> του repository σας στο GitHub και εμφανίζονται στους χρήστες σε περίπου ένα λεπτό.</p>
+    <p class="meta">Τα σημεία αποθηκεύονται στο αρχείο <b>data.json</b> και οι φωτογραφίες στον φάκελο <b>photos</b> του repository σας στο GitHub. Οι χρήστες τα βλέπουν σε περίπου ένα λεπτό.</p>
     <label for="gOwner">Λογαριασμός GitHub</label><input id="gOwner" required autocomplete="off">
     <label for="gRepo">Repository</label><input id="gRepo" required autocomplete="off">
     <label for="gBranch">Branch</label><input id="gBranch" value="main" required autocomplete="off">
@@ -64,6 +69,18 @@
     <label for="fDesc">Περιγραφή – οδηγίες πρόσβασης</label><textarea id="fDesc" rows="3" maxlength="600"></textarea>
     <label for="fTags">Λέξεις αναζήτησης</label><input id="fTags" placeholder="π.χ. υπολογιστές, ΗΥ, lab" maxlength="160">
     <label class="check"><input type="checkbox" id="fAcc"> Προσβάσιμο σε άτομα με αναπηρία</label>
+
+    <label>Φωτογραφία: τι βλέπει ο χρήστης όταν φτάσει</label>
+    <div class="ph" id="phBox"></div>
+    <input type="file" id="fPhoto" accept="image/*" hidden>
+
+    <details id="enBox">
+      <summary>English (προαιρετικά)</summary>
+      <label for="fNameEn">Name</label><input id="fNameEn" maxlength="90">
+      <label for="fWhereEn">Building / floor / room</label><input id="fWhereEn" placeholder="e.g. Building B, 1st floor, B104" maxlength="120">
+      <label for="fHoursEn">Hours</label><input id="fHoursEn" placeholder="e.g. Mon–Fri 09:00–15:00" maxlength="80">
+      <label for="fDescEn">Description – directions</label><textarea id="fDescEn" rows="3" maxlength="600"></textarea>
+    </details>
     <div class="btns"><button class="btn" type="button" id="cancelBtn">Άκυρο</button><button class="btn dark" type="submit">Αποθήκευση</button></div>
   </form>
 </dialog>
@@ -72,7 +89,8 @@
 <dialog id="setDlg">
   <form id="setForm">
     <h2>Ρυθμίσεις χάρτη</h2>
-    <label for="sName">Τίτλος (φαίνεται στους χρήστες)</label><input id="sName" required maxlength="80">
+    <label for="sName">Τίτλος (ελληνικά)</label><input id="sName" required maxlength="80">
+    <label for="sNameEn">Title (English)</label><input id="sNameEn" maxlength="80">
     <label class="check"><input type="checkbox" id="sCenter"> Αρχική θέση χάρτη = ό,τι βλέπω τώρα</label>
     <div class="btns"><button class="btn" type="button" id="setCancel">Άκυρο</button><button class="btn dark" type="submit">Αποθήκευση</button>
       <button class="btn red wide" type="button" id="logoutBtn">Αποσύνδεση από αυτή τη συσκευή</button></div>
@@ -85,44 +103,73 @@
 {
 const { CATS, DATA_FILE, $, esc, ls, toast, norm, normalize, newId, makeMap, icon, meIcon } = CM;
 const KEY = "campusmap.admin.v1";
+const EN = ["name", "where", "hours", "desc"];
 
 let gh = ls.get(KEY), sha = null, data = null, map = null, layer = null, selected = null, editId = null, pending = null, adding = false;
+let photo = { blob: null, remove: false };          // αλλαγή φωτογραφίας στη φόρμα
+const localPhotos = {};                               // προεπισκόπηση μέχρι να δημοσιευτεί η φωτογραφία
+const photoSrc = path => localPhotos[path] || path;
 
 /* ---------- GitHub ---------- */
-const b64e = s => { const b = new TextEncoder().encode(s); let x = ""; for (let i = 0; i < b.length; i += 0x8000) x += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(x); };
+const bytesB64 = b => { let x = ""; for (let i = 0; i < b.length; i += 0x8000) x += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(x); };
+const b64e = s => bytesB64(new TextEncoder().encode(s));
 const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
 const api = (path, opt = {}) => fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}/contents/${path}`, {
-  ...opt, headers: { Authorization: "Bearer " + gh.token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opt.headers || {}) } });
+  ...opt, cache: "no-store", headers: { Authorization: "Bearer " + gh.token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opt.headers || {}) } });
 
 async function pull() {
-  const r = await api(`${DATA_FILE}?ref=${encodeURIComponent(gh.branch)}&t=${Date.now()}`, { cache: "no-store" });
+  const r = await api(`${DATA_FILE}?ref=${encodeURIComponent(gh.branch)}&t=${Date.now()}`);
   if (r.status === 404) { sha = null; return normalize({ places: [] }); }
   if (r.status === 401 || r.status === 403) throw new Error("auth");
   if (!r.ok) throw new Error("HTTP " + r.status);
   const j = await r.json(); sha = j.sha; return normalize(JSON.parse(b64d(j.content)));
 }
 
+/* όλες οι αποθηκεύσεις μπαίνουν σε ουρά και γίνονται μία-μία */
 let chain = Promise.resolve();
-function push(msg) {           // οι αποθηκεύσεις γίνονται μία-μία, με τη σειρά
-  chain = chain.then(() => doPush(msg, true)).catch(() => {});
-  return chain;
-}
-async function doPush(msg, retry) {
+const queue = fn => (chain = chain.then(fn).catch(e => { setStatus("✗ " + (e.message || "Σφάλμα")); toast("Η αποθήκευση απέτυχε. Ελέγξτε τη σύνδεση και το κλειδί.", 4500); }));
+const push = msg => queue(() => saveData(msg, true));
+
+async function saveData(msg, retry) {
   setStatus("Αποθήκευση…");
   const body = { message: msg, branch: gh.branch, content: b64e(JSON.stringify({ settings: data.settings, places: data.places }, null, 2) + "\n") };
   if (sha) body.sha = sha;
   const r = await api(DATA_FILE, { method: "PUT", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
   if (r.ok) { sha = (await r.json()).content.sha; setStatus("✓ Αποθηκεύτηκε · οι χρήστες θα το δουν σε ~1 λεπτό"); return; }
-  if ((r.status === 409 || r.status === 422) && retry) {   // άλλαξε από άλλη συσκευή: φέρνω το τρέχον sha και ξαναδοκιμάζω
-    try { await pull(); } catch (e) {} return doPush(msg, false);
+  if ((r.status === 409 || r.status === 422) && retry) {   // άλλαξε από άλλη συσκευή: φέρνω το τρέχον sha
+    const r2 = await api(`${DATA_FILE}?ref=${encodeURIComponent(gh.branch)}`); if (r2.ok) sha = (await r2.json()).sha;
+    return saveData(msg, false);
   }
-  setStatus("✗ Η αποθήκευση απέτυχε (" + r.status + ")"); toast(r.status === 401 || r.status === 403 ? "Το κλειδί δεν έχει δικαίωμα εγγραφής" : "Η αποθήκευση απέτυχε. Ελέγξτε τη σύνδεση.", 4500);
+  throw new Error("Η αποθήκευση απέτυχε (" + r.status + ")");
 }
-const setStatus = t => $("#status").textContent = t;
+async function uploadPhoto(path, blob, msg) {
+  setStatus("Ανέβασμα φωτογραφίας…");
+  const content = bytesB64(new Uint8Array(await blob.arrayBuffer()));
+  const r = await api(path, { method: "PUT", body: JSON.stringify({ message: msg, branch: gh.branch, content }), headers: { "Content-Type": "application/json" } });
+  if (!r.ok) throw new Error("Η φωτογραφία δεν ανέβηκε (" + r.status + ")");
+}
+async function deleteFile(path, msg) {
+  const g = await api(`${path}?ref=${encodeURIComponent(gh.branch)}`); if (!g.ok) return;
+  const s = (await g.json()).sha;
+  await api(path, { method: "DELETE", body: JSON.stringify({ message: msg, sha: s, branch: gh.branch }), headers: { "Content-Type": "application/json" } });
+}
+const setStatus = txt => $("#status").textContent = txt;
+
+/* σμίκρυνση φωτογραφίας στο κινητό: μέγιστη πλευρά 1280px, JPEG */
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(res => c.toBlob(res, "image/jpeg", 0.82));
+  } finally { URL.revokeObjectURL(url); }
+}
 
 /* ---------- εμφάνιση ---------- */
 const visible = () => { const q = norm($("#q").value.trim());
-  return data.places.filter(p => !q || norm([p.name, p.where, p.desc, p.tags, CATS[p.cat].label].join(" ")).includes(q))
+  return data.places.filter(p => !q || norm([p.name, p.name_en, p.where, p.desc, p.tags, CATS[p.cat].label].join(" ")).includes(q))
     .sort((a, b) => a.name.localeCompare(b.name, "el")); };
 
 function drawMarkers() {
@@ -138,10 +185,14 @@ function drawMarkers() {
 function render() {
   if (selected) {
     const p = selected, c = CATS[p.cat];
+    const missing = [!p.photo && "φωτογραφία", !p.name_en && "αγγλικά"].filter(Boolean);
     $("#sheet").innerHTML = `<div class="card"><button class="back" id="backBtn">← Όλα τα σημεία</button>
       <div class="cat" style="color:${c.c}">${esc(c.label)}</div><h2>${esc(p.name)}</h2>
+      ${p.name_en ? `<div class="meta">EN: ${esc(p.name_en)}</div>` : ""}
       ${p.where ? `<div class="meta">${esc(p.where)}</div>` : ""}${p.hours ? `<div class="meta">Ωράριο: ${esc(p.hours)}</div>` : ""}
       ${p.accessible ? `<div class="meta">♿ Προσβάσιμο</div>` : ""}${p.desc ? `<p>${esc(p.desc)}</p>` : ""}
+      ${p.photo ? `<figure class="photo"><img src="${esc(photoSrc(p.photo))}" alt=""></figure>` : ""}
+      ${missing.length ? `<p class="small-note">Λείπει: ${missing.join(", ")}</p>` : ""}
       <div class="btns"><button class="btn dark" id="editBtn">Επεξεργασία</button><button class="btn red" id="delBtn">Διαγραφή</button>
       <button class="btn wide" id="hereBtn">Μεταφορά στη θέση μου (GPS)</button>
       <a class="btn wide" href="./#${encodeURIComponent(p.id)}" target="_blank" rel="noopener">Όπως το βλέπει ο χρήστης</a></div>
@@ -149,7 +200,7 @@ function render() {
   } else {
     const v = visible();
     $("#sheet").innerHTML = `<div class="count">${data.places.length} σημεία</div>` + (v.length ? v.map(p => { const c = CATS[p.cat];
-      return `<div class="item" data-id="${esc(p.id)}" tabindex="0" role="button"><div class="dot" style="background:${c.c}">${c.i}</div><div><b>${esc(p.name)}</b><span>${esc(p.where || c.label)}</span></div></div>`; }).join("")
+      return `<div class="item" data-id="${esc(p.id)}" tabindex="0" role="button"><div class="dot" style="background:${c.c}">${c.i}</div><div><b>${esc(p.name)}</b><span>${esc(p.where || c.label)}${p.photo ? " · 📷" : ""}${p.name_en ? " · EN" : ""}</span></div></div>`; }).join("")
       : `<p class="empty">${data.places.length ? "Κανένα αποτέλεσμα." : "Δεν υπάρχουν σημεία ακόμη. Σταθείτε στην είσοδο ενός κτιρίου και πατήστε «+ Στη θέση μου», ή πατήστε «+ Σημείο στον χάρτη»."}</p>`);
   }
 }
@@ -158,23 +209,58 @@ function select(id) { selected = data.places.find(p => p.id === id) || null; if 
 
 /* ---------- φόρμα σημείου ---------- */
 $("#fCat").innerHTML = Object.entries(CATS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+let previewUrl = null;
+function drawPhotoBox(current) {
+  const src = photo.blob ? previewUrl : (!photo.remove && current) ? photoSrc(current) : null;
+  $("#phBox").innerHTML = (src ? `<img src="${esc(src)}" alt="Προεπισκόπηση">` : "") +
+    `<div class="btns"><button class="btn${src ? "" : " wide"}" type="button" id="phPick">${src ? "Αλλαγή" : "📷 Λήψη ή επιλογή φωτογραφίας"}</button>${src ? `<button class="btn red" type="button" id="phDel">Αφαίρεση</button>` : ""}</div>` +
+    `<div class="small-note" style="margin:0">Βγάλτε τη φωτογραφία από εκεί που θα στέκεται ο επισκέπτης, κοιτώντας την είσοδο.</div>`;
+}
 function openForm(p) {
-  editId = p ? p.id : null; $("#dlgTitle").textContent = p ? "Επεξεργασία σημείου" : "Νέο σημείο";
+  editId = p ? p.id : null; photo = { blob: null, remove: false };
+  $("#dlgTitle").textContent = p ? "Επεξεργασία σημείου" : "Νέο σημείο";
   $("#fName").value = p?.name || ""; $("#fCat").value = p?.cat || "building"; $("#fWhere").value = p?.where || "";
   $("#fHours").value = p?.hours || ""; $("#fDesc").value = p?.desc || ""; $("#fTags").value = p?.tags || ""; $("#fAcc").checked = !!p?.accessible;
-  $("#dlg").showModal();
+  $("#fNameEn").value = p?.name_en || ""; $("#fWhereEn").value = p?.where_en || ""; $("#fHoursEn").value = p?.hours_en || ""; $("#fDescEn").value = p?.desc_en || "";
+  $("#enBox").open = !!(p && p.name_en);
+  drawPhotoBox(p?.photo); $("#dlg").showModal();
 }
+$("#phBox").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const cur = editId ? data.places.find(x => x.id === editId)?.photo : null;
+  if (b.id === "phPick") $("#fPhoto").click();
+  if (b.id === "phDel") { photo = { blob: null, remove: true }; drawPhotoBox(cur); }
+});
+$("#fPhoto").addEventListener("change", async e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  try {
+    photo.blob = await shrink(file); photo.remove = false;
+    if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = URL.createObjectURL(photo.blob);
+    drawPhotoBox(null);
+  } catch (err) { toast("Η φωτογραφία δεν διαβάστηκε. Δοκιμάστε JPEG ή PNG.", 4000); }
+});
 $("#cancelBtn").addEventListener("click", () => { $("#dlg").close(); pending = null; });
 $("#form").addEventListener("submit", e => {
   e.preventDefault();
-  const f = { name: $("#fName").value.trim(), cat: $("#fCat").value, where: $("#fWhere").value.trim(), hours: $("#fHours").value.trim(),
-              desc: $("#fDesc").value.trim(), tags: $("#fTags").value.trim(), accessible: $("#fAcc").checked };
-  if (!f.name) return;
-  for (const k of ["where", "hours", "desc", "tags"]) if (!f[k]) delete f[k];
-  if (!f.accessible) delete f.accessible;
-  if (editId) { const p = data.places.find(x => x.id === editId); for (const k of ["where", "hours", "desc", "tags", "accessible"]) delete p[k]; Object.assign(p, f); push("Επεξεργασία: " + f.name); }
-  else if (pending) { const p = { id: newId(f.name), ...f, lat: +pending.lat.toFixed(6), lng: +pending.lng.toFixed(6) }; data.places.push(p); selected = p; push("Νέο σημείο: " + f.name); }
-  pending = null; $("#dlg").close(); refresh();
+  const v = id => $(id).value.trim();
+  const fields = { name: v("#fName"), cat: $("#fCat").value, where: v("#fWhere"), hours: v("#fHours"), desc: v("#fDesc"), tags: v("#fTags"),
+    accessible: $("#fAcc").checked, name_en: v("#fNameEn"), where_en: v("#fWhereEn"), hours_en: v("#fHoursEn"), desc_en: v("#fDescEn") };
+  if (!fields.name) return;
+  let p;
+  if (editId) p = data.places.find(x => x.id === editId);
+  else if (pending) { p = { id: newId(fields.name), lat: +pending.lat.toFixed(6), lng: +pending.lng.toFixed(6) }; data.places.push(p); }
+  else return;
+  for (const [k, val] of Object.entries(fields)) { if (val) p[k] = val; else delete p[k]; }
+  const msg = (editId ? "Επεξεργασία: " : "Νέο σημείο: ") + p.name;
+  const old = p.photo;
+  if (photo.blob) {
+    const path = `photos/${p.id}-${Math.random().toString(36).slice(2, 6)}.jpg`, blob = photo.blob;
+    localPhotos[path] = previewUrl; previewUrl = null; p.photo = path;
+    queue(() => uploadPhoto(path, blob, "Φωτογραφία: " + p.name));
+  } else if (photo.remove) delete p.photo;
+  push(msg);
+  if (old && old !== p.photo) queue(() => deleteFile(old, "Αφαίρεση παλιάς φωτογραφίας: " + p.name));
+  selected = p; pending = null; $("#dlg").close(); refresh();
 });
 
 /* ---------- προσθήκη ---------- */
@@ -197,10 +283,10 @@ const showMe = ll => { if (meMarker) meMarker.setLatLng(ll); else meMarker = L.m
 $("#addHere").addEventListener("click", () => gps(ll => { showMe(ll); pending = ll; openForm(null); }));
 
 /* ---------- ρυθμίσεις ---------- */
-$("#settingsBtn").addEventListener("click", () => { $("#sName").value = data.settings.name; $("#sCenter").checked = false; $("#setDlg").showModal(); });
+$("#settingsBtn").addEventListener("click", () => { $("#sName").value = data.settings.name; $("#sNameEn").value = data.settings.name_en || ""; $("#sCenter").checked = false; $("#setDlg").showModal(); });
 $("#setCancel").addEventListener("click", () => $("#setDlg").close());
 $("#setForm").addEventListener("submit", e => {
-  e.preventDefault(); data.settings.name = $("#sName").value.trim() || data.settings.name;
+  e.preventDefault(); data.settings.name = $("#sName").value.trim() || data.settings.name; data.settings.name_en = $("#sNameEn").value.trim();
   if ($("#sCenter").checked) { const c = map.getCenter(); data.settings.center = [+c.lat.toFixed(6), +c.lng.toFixed(6)]; data.settings.zoom = map.getZoom(); data.settings.fixedView = true; }
   $("#orgName").textContent = data.settings.name; $("#setDlg").close(); push("Ρυθμίσεις χάρτη");
 });
@@ -218,7 +304,9 @@ $("#sheet").addEventListener("click", e => {
   if (b.id === "hereBtn") gps(ll => { showMe(ll); selected.lat = +ll.lat.toFixed(6); selected.lng = +ll.lng.toFixed(6); push("Μετακίνηση: " + selected.name); refresh(); });
   if (b.id === "delBtn") {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Σίγουρα; Πατήστε ξανά"; return; }
-    const name = selected.name; data.places = data.places.filter(p => p.id !== selected.id); selected = null; push("Διαγραφή: " + name); refresh(); toast("Διαγράφηκε το «" + name + "»");
+    const p = selected; data.places = data.places.filter(x => x.id !== p.id); selected = null;
+    push("Διαγραφή: " + p.name); if (p.photo) queue(() => deleteFile(p.photo, "Διαγραφή φωτογραφίας: " + p.name));
+    refresh(); toast("Διαγράφηκε το «" + p.name + "»");
   }
 });
 $("#sheet").addEventListener("keydown", e => { const it = e.target.closest(".item"); if (it && e.key === "Enter") select(it.dataset.id); });
@@ -236,8 +324,7 @@ async function start() {
     map.on("click", e => { if (!adding) return; endTap(); pending = e.latlng; openForm(null); });
     if (data.places.length > 1 && !data.settings.fixedView) map.fitBounds(L.latLngBounds(data.places.map(p => [p.lat, p.lng])).pad(.15));
   }
-  if (sha !== null || data.places.length) setStatus(`Συνδεδεμένος: ${gh.owner}/${gh.repo}`);
-  else setStatus(`Συνδεδεμένος: ${gh.owner}/${gh.repo} · το data.json θα δημιουργηθεί με το πρώτο σημείο`);
+  setStatus(`Συνδεδεμένος: ${gh.owner}/${gh.repo}` + (sha === null && !data.places.length ? " · το data.json θα δημιουργηθεί με το πρώτο σημείο" : ""));
   refresh();
 }
 function login() {

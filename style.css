@@ -149,3 +149,4 @@ html.base-dark .leaflet-tooltip.lbl{background:#fff;color:#14202b}
 .item .away{display:block;color:#1565c0;font-weight:700}
 .item .follow{flex-basis:100%;margin-top:8px}
 html.a-contrast .item.route.on{background:#fff;outline:3px solid #000}
+[hidden]{display:none!important}

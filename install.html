@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Map για Android</title>
+<meta name="description" content="Εγκατάσταση της εφαρμογής Android του Χάρτη Πανεπιστημιούπολης.">
+<meta name="theme-color" content="#0f3d5e">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#0f3d5e;--acc:#f08a24;--ink:#14202b;--mute:#5b6b78;--line:#e2e7ec}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.55 Manrope,system-ui,sans-serif;color:var(--ink);background:#f4f7f9}
+header{background:var(--blue);color:#fff;padding:28px 20px 34px;text-align:center}
+header img{width:84px;height:84px;border-radius:20px;box-shadow:0 6px 18px #0005}
+h1{margin:12px 0 4px;font-size:clamp(24px,6vw,32px);line-height:1.15}
+header p{margin:0;opacity:.85}
+main{max-width:640px;margin:-20px auto 40px;padding:0 16px}
+.card{background:#fff;border-radius:18px;padding:20px;box-shadow:0 2px 10px #0001;margin-bottom:14px}
+.dl{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;border-radius:14px;background:var(--acc);color:#fff;font-weight:800;font-size:19px;text-decoration:none}
+.dl:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.small{font-size:14px;color:var(--mute);text-align:center;margin-top:8px}
+ol{padding-left:22px;margin:8px 0 0}li{margin:8px 0}
+h2{font-size:19px;margin:0 0 6px}
+#qr{display:grid;justify-items:center;gap:6px;text-align:center}
+#qr svg{width:220px;height:220px}
+.note{background:#fff7ec;border:1px solid #f5d2a8;border-radius:12px;padding:12px 14px;font-size:15px}
+a{color:#1565c0}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon-512.png" alt="">
+  <h1>Campus Map για Android</h1>
+  <p>Χάρτης και πλοήγηση στην πανεπιστημιούπολη · έκδοση δοκιμών</p>
+</header>
+<main>
+  <section class="card">
+    <a class="dl" id="dl" href="https://github.com/andraschris/campus-map/releases/latest/download/campus-map.apk">⬇ Λήψη εφαρμογής (APK)</a>
+    <p class="small" id="ver">Τελευταία έκδοση</p>
+  </section>
+
+  <section class="card">
+    <h2>Εγκατάσταση σε 4 βήματα</h2>
+    <ol>
+      <li>Πατήστε <b>«Λήψη εφαρμογής»</b> από το κινητό σας. Αν ο Chrome ρωτήσει, πατήστε <b>«Λήψη ούτως ή άλλως»</b>.</li>
+      <li>Ανοίξτε το αρχείο <b>campus-map.apk</b> από την ειδοποίηση ή από τα <b>Αρχεία μου → Λήψεις</b>.</li>
+      <li>Αν εμφανιστεί «Για λόγους ασφαλείας…», πατήστε <b>Ρυθμίσεις</b> και ενεργοποιήστε το <b>«Να επιτρέπεται από αυτή την πηγή»</b>. Επιστρέψτε και πατήστε <b>Εγκατάσταση</b>.</li>
+      <li>Ανοίξτε το <b>Campus Map</b> και επιτρέψτε την <b>τοποθεσία</b> («Ενώ χρησιμοποιείται η εφαρμογή», με <b>Ακριβή</b> θέση).</li>
+    </ol>
+    <p class="note">Samsung: αν το Google Play Protect δείξει «Μη ασφαλής εφαρμογή», πατήστε <b>Περισσότερες λεπτομέρειες → Εγκατάσταση ούτως ή άλλως</b>. Εμφανίζεται επειδή η εφαρμογή δεν είναι (ακόμη) στο Google Play.</p>
+  </section>
+
+  <section class="card" id="qr">
+    <h2>Μοιραστείτε το με συναδέλφους</h2>
+    <div id="qrSvg"></div>
+    <p class="small">Σκανάρετε με την κάμερα του κινητού για να ανοίξει αυτή η σελίδα</p>
+    <p class="small"><a href="https://andraschris.github.io/campus-map/install.html">andraschris.github.io/campus-map/install.html</a></p>
+  </section>
+
+  <section class="card">
+    <h2>iPhone ή υπολογιστής;</h2>
+    <p>Ανοίξτε τον χάρτη στον browser: <a href="./">andraschris.github.io/campus-map</a>. Στο iPhone, <b>Κοινοποίηση → Προσθήκη στην οθόνη Αφετηρίας</b> για εικονίδιο σαν εφαρμογή.</p>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+{
+  try {
+    const q = qrcode(0, "M"); q.addData("https://andraschris.github.io/campus-map/install.html"); q.make();
+    const n = q.getModuleCount(), b = 3, N = n + b * 2; let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + b} ${r + b}h1v1h-1z`;
+    document.getElementById("qrSvg").innerHTML = `<svg viewBox="0 0 ${N} ${N}" role="img" aria-label="QR code" shape-rendering="crispEdges"><rect width="${N}" height="${N}" fill="#fff"/><path d="${d}" fill="#0f3d5e"/></svg>`;
+  } catch (e) {}
+  fetch("https://api.github.com/repos/andraschris/campus-map/releases/latest").then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) return; const a = (j.assets || []).find(x => x.name === "campus-map.apk");
+    document.getElementById("ver").textContent = `Έκδοση ${j.tag_name.replace("app-v", "")} · ${new Date(j.published_at).toLocaleDateString("el-GR")}` + (a ? ` · ${(a.size / 1048576).toFixed(1)} MB` : "");
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>

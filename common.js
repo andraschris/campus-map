@@ -265,16 +265,18 @@ window.CM = (() => {
 
   /* ---------- φωνή ---------- */
   const Voice = (() => {
-    const ok = "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
+    const app = window.CampusApp;     // μέσα στην εφαρμογή Android: φωνή από τη μηχανή ομιλίας του κινητού
+    const ok = !!app || ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined");
     let enabled = lsGet("campusmap.voice") === true, voice = null;   // προαιρετική: κλειστή αρχικά
     function pick() {
       if (!ok) return; const want = LANG === "el" ? "el" : "en";
       const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith(want));
       voice = vs.find(v => /premium|enhanced|natural|google/i.test(v.name)) || vs.find(v => v.localService) || vs[0] || null;
     }
-    if (ok) { pick(); speechSynthesis.onvoiceschanged = pick; }
+    if (ok && !app) { pick(); speechSynthesis.onvoiceschanged = pick; }
     function say(text, urgent, force) {
       if (!ok || (!enabled && !force) || !text) return;
+      if (app) { try { app.speak(text, LANG === "el" ? "el-GR" : "en-US", !!urgent); } catch (e) {} return; }
       if (urgent) try { speechSynthesis.cancel(); } catch (e) {}
       try {
         const u = new SpeechSynthesisUtterance(text);
@@ -283,16 +285,18 @@ window.CM = (() => {
       } catch (e) {}
     }
     /* στο iPhone η πρώτη εκφώνηση πρέπει να γίνει μέσα σε πάτημα κουμπιού */
-    function unlock() { if (!ok) return; try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} }
-    function setEnabled(v) { enabled = v; try { localStorage.setItem("campusmap.voice", JSON.stringify(v)); } catch (e) {} if (!v && ok) speechSynthesis.cancel(); }
-    return { say, unlock, setEnabled, get enabled() { return enabled; }, get supported() { return ok; } };
+    function stop() { try { if (app) app.stopSpeaking(); else if (ok) speechSynthesis.cancel(); } catch (e) {} }
+    function unlock() { if (!ok || app) return; try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) {} }
+    function setEnabled(v) { enabled = v; try { localStorage.setItem("campusmap.voice", JSON.stringify(v)); } catch (e) {} if (!v) stop(); }
+    return { say, stop, unlock, setEnabled, get enabled() { return enabled; }, get supported() { return ok; } };
   })();
 
   /* ---------- η οθόνη μένει αναμμένη όσο διαρκεί η πλοήγηση ---------- */
   const Wake = (() => {
     let lock = null, want = false;
-    async function on() { want = true; try { if ("wakeLock" in navigator && !lock) { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => lock = null); } } catch (e) {} }
-    async function off() { want = false; try { if (lock) await lock.release(); } catch (e) {} lock = null; }
+    const app = window.CampusApp;
+    async function on() { want = true; if (app) { try { app.keepScreenOn(true); } catch (e) {} return; } try { if ("wakeLock" in navigator && !lock) { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => lock = null); } } catch (e) {} }
+    async function off() { want = false; if (app) { try { app.keepScreenOn(false); } catch (e) {} return; } try { if (lock) await lock.release(); } catch (e) {} lock = null; }
     document.addEventListener("visibilitychange", () => { if (want && document.visibilityState === "visible") on(); });
     return { on, off };
   })();
@@ -404,5 +408,5 @@ window.CM = (() => {
 
   return { DEFAULTS, DATA_FILE, ARRIVE_M, NEAR_M, MAX_ZOOM, CATS, get LANG() { return LANG; }, t, tf, f, setLang, applyI18n, catLabel,
     BASEMAPS, $, esc, ls, toast, dist, bearing, compass, turn, fmt, norm, Smoother, normalize, newId, loadPublic, makeMap, pinSize, icon, tipOffset, meIcon,
-    Heading, Voice, Wake, A11y, qrSvg, qrPng, pathLength, simplify, routesApi, mapLinks, sheetDrag, isIOS, isAndroid };
+    isApp: !!window.CampusApp, Heading, Voice, Wake, A11y, qrSvg, qrPng, pathLength, simplify, routesApi, mapLinks, sheetDrag, isIOS, isAndroid };
 })();

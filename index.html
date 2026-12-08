@@ -415,7 +415,7 @@ async function startNav() {
   startWatch(); render(); if (me) guide();
   await setFollow(true);
 }
-function stopNav() { navOn = false; Wake.off(); Voice.say("", true); try { speechSynthesis.cancel(); } catch (e) {}
+function stopNav() { navOn = false; Wake.off(); Voice.stop();
   drawLine(); setFollow(false); if (!needWatch()) stopAll(); else render(); }
 
 /* ---------- φωνητική αναζήτηση ---------- */
@@ -463,7 +463,7 @@ $("#sheet").addEventListener("click", async e => {
   if (id === "goBtn") navOn ? stopNav() : startNav();
   if (id === "voiceBtn") { Voice.setEnabled(!Voice.enabled); if (Voice.enabled) { Voice.unlock(); G.started = false; guide(); } renderCard(); $("#voiceBtn")?.focus(); }
   if (id === "readBtn") {
-    if (reading) { reading = false; try { speechSynthesis.cancel(); } catch (err) {} }
+    if (reading) { reading = false; Voice.stop(); }
     else { reading = true; Voice.say(readText(selected), true, true); setTimeout(() => { reading = false; if (selected) renderCard(); }, Math.min(30000, readText(selected).length * 80)); }
     renderCard(); $("#readBtn")?.focus();
   }
@@ -480,6 +480,7 @@ $("#sheet").addEventListener("click", async e => {
   if (ri && !fb) { const r = routesView.items.find(x => String(x.id) === ri.dataset.rid); if (r) { showRoute(r); render(); } }
   if (id === "shareBtn") {
     const url = placeUrl(selected);
+    if (window.CampusApp) { try { CampusApp.share(f(selected, "name"), url); return; } catch (err) {} }
     try { if (navigator.share) { await navigator.share({ title: f(selected, "name"), url }); return; } } catch (err) { if (err.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(url); toast(t("copied")); } catch (err) { toast(url, 6000); }
   }
@@ -497,9 +498,14 @@ function openQr(p) {
 }
 $("#qrClose").addEventListener("click", () => $("#qrDlg").close());
 $("#qrPrint").addEventListener("click", () => window.print());
+if (window.CampusApp) $("#qrPrint").style.display = "none";   // η εφαρμογή δεν τυπώνει· η εικόνα αποθηκεύεται και τυπώνεται από τη Συλλογή
 $("#qrDown").addEventListener("click", async () => {
   const p = qrFor; if (!p) return;
   const blob = await qrPng(placeUrl(p), f(p, "name"), f(p, "where") || f(data.settings, "name"));
+  if (window.CampusApp) {   // μέσα στην εφαρμογή: αποθήκευση στις Εικόνες του κινητού
+    const b64 = await new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.readAsDataURL(blob); });
+    try { CampusApp.saveImage(b64, "QR-" + p.id + ".png"); } catch (e) {} return;
+  }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "QR-" + p.id + ".png";
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 });

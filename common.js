@@ -35,7 +35,17 @@ window.CM = (() => {
       download: "Λήψη εικόνας", print: "Εκτύπωση", close: "Κλείσιμο", a11y: "Προσβασιμότητα", bigText: "Μεγάλα γράμματα", contrast: "Υψηλή αντίθεση",
       onlyAcc: "Μόνο προσβάσιμα σημεία", vibrate: "Δόνηση κατά την άφιξη", readAloud: "🔈 Ανάγνωση", stopRead: "⏹ Διακοπή ανάγνωσης",
       accEntrance: "Προσβάσιμη είσοδος (ράμπα ή ισόπεδη)", accLift: "Ανελκυστήρας", accWc: "WC για ΑμεΑ", accTitle: "Προσβασιμότητα",
-      a11yNote: "Οι ρυθμίσεις αποθηκεύονται σε αυτή τη συσκευή.", category: "Κατηγορία", description: "Περιγραφή", noVoice: "Η συσκευή δεν υποστηρίζει εκφώνηση"
+      a11yNote: "Οι ρυθμίσεις αποθηκεύονται σε αυτή τη συσκευή.", category: "Κατηγορία", description: "Περιγραφή", noVoice: "Η συσκευή δεν υποστηρίζει εκφώνηση",
+      recStart: "⏺ Καταγραφή της διαδρομής μου", recOn: "Καταγραφή διαδρομής", recStop: "■ Τέλος και αποθήκευση", recCancel: "✕ Ακύρωση",
+      recHint: "Ξεκινήστε από δημόσιο σημείο (στάση, πύλη, πάρκινγκ) – όχι από το σπίτι σας.", recShort: "Η διαδρομή είναι πολύ μικρή για αποθήκευση (τουλάχιστον 20 μ.)",
+      recTitle: "Αποθήκευση διαδρομής", recFrom: "Από πού ξεκινήσατε;", recFromPh: "π.χ. Στάση λεωφορείου, Κεντρική πύλη, Πάρκινγκ Α",
+      recConsent: "Συμφωνώ να δημοσιευτεί η διαδρομή, χωρίς προσωπικά στοιχεία, για να βοηθήσει άλλους.", recSend: "Αποστολή", recLater: "Αργότερα",
+      recSent: "Ευχαριστούμε! Η διαδρομή θα εμφανιστεί μόλις εγκριθεί.", recFail: "Η αποστολή απέτυχε. Η διαδρομή κρατήθηκε στη συσκευή – δοκιμάστε ξανά.",
+      recNoServer: "Η αποθήκευση διαδρομών δεν έχει ενεργοποιηθεί ακόμη.", recDraft: "📤 Αποστολή αποθηκευμένης διαδρομής", recArrived: "Φτάσατε! Αποθηκεύστε τη διαδρομή σας για να βοηθήσετε άλλους.",
+      routes: "🧭 Διαδρομές άλλων χρηστών", routesNone: "Δεν υπάρχουν ακόμη εγκεκριμένες διαδρομές για αυτό το σημείο.", routesLoading: "Φόρτωση διαδρομών…",
+      startAway: "Η αφετηρία απέχει {d} από εσάς", routeLen: "{d} · περίπου {m}′", followRoute: "Ακολούθησε αυτή τη διαδρομή",
+      backCard: "← Πίσω στο σημείο", sortedNear: "Πρώτα οι διαδρομές με αφετηρία πιο κοντά σας", sortedNew: "Πρώτα οι πιο πρόσφατες (η θέση σας δεν είναι διαθέσιμη)",
+      routesFail: "Οι διαδρομές δεν φορτώθηκαν. Ελέγξτε τη σύνδεση.", pointsN: "σημεία"
     },
     en: {
       search: "Search: building, lab, room…", near: "Near me", all: "All", loading: "Loading places…",
@@ -59,7 +69,17 @@ window.CM = (() => {
       download: "Download image", print: "Print", close: "Close", a11y: "Accessibility", bigText: "Large text", contrast: "High contrast",
       onlyAcc: "Accessible places only", vibrate: "Vibrate on arrival", readAloud: "🔈 Read aloud", stopRead: "⏹ Stop reading",
       accEntrance: "Step-free entrance (ramp or level)", accLift: "Elevator", accWc: "Accessible toilet", accTitle: "Accessibility",
-      a11yNote: "Settings are saved on this device.", category: "Category", description: "Description", noVoice: "This device cannot read text aloud"
+      a11yNote: "Settings are saved on this device.", category: "Category", description: "Description", noVoice: "This device cannot read text aloud",
+      recStart: "⏺ Record my route", recOn: "Recording route", recStop: "■ Finish and save", recCancel: "✕ Discard",
+      recHint: "Start from a public place (bus stop, gate, car park) – not from your home.", recShort: "The route is too short to save (at least 20 m)",
+      recTitle: "Save route", recFrom: "Where did you start from?", recFromPh: "e.g. Bus stop, Main gate, Car park A",
+      recConsent: "I agree that this route is published, without personal data, to help others.", recSend: "Send", recLater: "Later",
+      recSent: "Thank you! The route will appear once approved.", recFail: "Sending failed. The route was kept on this device – please try again.",
+      recNoServer: "Route sharing has not been enabled yet.", recDraft: "📤 Send saved route", recArrived: "You have arrived! Save your route to help others.",
+      routes: "🧭 Routes by other users", routesNone: "No approved routes for this place yet.", routesLoading: "Loading routes…",
+      startAway: "Start is {d} from you", routeLen: "{d} · about {m}′", followRoute: "Follow this route",
+      backCard: "← Back to place", sortedNear: "Routes starting nearest to you first", sortedNew: "Newest first (your location is not available)",
+      routesFail: "Routes could not be loaded. Check your connection.", pointsN: "points"
     }
   };
   const t = k => T[LANG][k] ?? T.el[k] ?? k;
@@ -277,6 +297,39 @@ window.CM = (() => {
     return { on, off };
   })();
 
+  /* ---------- διαδρομές χρηστών (Supabase, μόνο με το δημόσιο publishable κλειδί) ---------- */
+  function pathLength(pts) { let d = 0; for (let i = 1; i < pts.length; i++) d += dist({ lat: pts[i - 1][0], lng: pts[i - 1][1] }, { lat: pts[i][0], lng: pts[i][1] }); return d; }
+  /* απλοποίηση γραμμής (Douglas–Peucker) σε μέτρα */
+  function simplify(pts, tol = 1.5) {
+    if (pts.length < 3) return pts.slice();
+    const k = 111320, c = Math.cos(rad(pts[0][0])), xy = pts.map(p => [p[1] * k * c, p[0] * k]);
+    const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+    const st = [[0, pts.length - 1]];
+    while (st.length) {
+      const [a, b] = st.pop(); let md = 0, mi = -1;
+      const [x1, y1] = xy[a], [x2, y2] = xy[b], dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1e-9;
+      for (let i = a + 1; i < b; i++) { const tt = Math.max(0, Math.min(1, ((xy[i][0] - x1) * dx + (xy[i][1] - y1) * dy) / L2));
+        const d = Math.hypot(xy[i][0] - x1 - tt * dx, xy[i][1] - y1 - tt * dy); if (d > md) { md = d; mi = i; } }
+      if (md > tol) { keep[mi] = 1; st.push([a, mi], [mi, b]); }
+    }
+    return pts.filter((_, i) => keep[i]);
+  }
+  function routesApi(settings) {
+    const url = (settings.routesUrl || "").replace(/\/+$/, ""), key = settings.routesKey;
+    if (!url || !key) return null;
+    const H = { apikey: key, "Content-Type": "application/json" };
+    return {
+      async list(placeId) {
+        const r = await fetch(`${url}/rest/v1/routes?select=id,start_label,start_lat,start_lng,points,distance_m,duration_s,created_at&status=eq.approved&place_id=eq.${encodeURIComponent(placeId)}&order=created_at.desc&limit=300`, { headers: H });
+        if (!r.ok) throw new Error("HTTP " + r.status); return r.json();
+      },
+      async submit(o) {
+        const r = await fetch(`${url}/rest/v1/routes`, { method: "POST", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify(o) });
+        if (!r.ok) throw new Error("HTTP " + r.status + " " + (await r.text()).slice(0, 200));
+      }
+    };
+  }
+
   /* ---------- ρυθμίσεις προσβασιμότητας (ανά συσκευή) ---------- */
   const A11y = (() => {
     const KEY = "campusmap.a11y";
@@ -351,5 +404,5 @@ window.CM = (() => {
 
   return { DEFAULTS, DATA_FILE, ARRIVE_M, NEAR_M, MAX_ZOOM, CATS, get LANG() { return LANG; }, t, tf, f, setLang, applyI18n, catLabel,
     BASEMAPS, $, esc, ls, toast, dist, bearing, compass, turn, fmt, norm, Smoother, normalize, newId, loadPublic, makeMap, pinSize, icon, tipOffset, meIcon,
-    Heading, Voice, Wake, A11y, qrSvg, qrPng, mapLinks, sheetDrag, isIOS, isAndroid };
+    Heading, Voice, Wake, A11y, qrSvg, qrPng, pathLength, simplify, routesApi, mapLinks, sheetDrag, isIOS, isAndroid };
 })();

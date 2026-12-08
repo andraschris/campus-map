@@ -38,6 +38,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
   <div class="tools">
     <button class="iconbtn pri" id="addHere">+ Στη θέση μου</button>
     <button class="iconbtn pri" id="addTap">+ Σημείο στον χάρτη</button>
+    <button class="iconbtn" id="routesAdmBtn">🧭 Διαδρομές</button>
     <button class="iconbtn" id="settingsBtn">Ρυθμίσεις</button>
     <a class="iconbtn" href="./" target="_blank" rel="noopener" style="display:flex;align-items:center;text-decoration:none">Προβολή χρήστη</a>
   </div>
@@ -96,12 +97,28 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
   </form>
 </dialog>
 
+<!-- Σύνδεση διαχειριστή διαδρομών -->
+<dialog id="sbDlg">
+  <form id="sbForm">
+    <h2>Σύνδεση για έγκριση διαδρομών</h2>
+    <p class="meta">Ο λογαριασμός διαχειριστή που φτιάξατε στο Supabase (Authentication → Users).</p>
+    <label for="sbEmail">Email</label><input id="sbEmail" type="email" required autocomplete="username">
+    <label for="sbPass">Κωδικός</label><input id="sbPass" type="password" required autocomplete="current-password">
+    <div class="btns"><button class="btn" type="button" id="sbCancel">Άκυρο</button><button class="btn dark" type="submit">Σύνδεση</button></div>
+  </form>
+</dialog>
+
 <!-- Ρυθμίσεις -->
 <dialog id="setDlg">
   <form id="setForm">
     <h2>Ρυθμίσεις χάρτη</h2>
     <label for="sName">Τίτλος (ελληνικά)</label><input id="sName" required maxlength="80">
     <label for="sNameEn">Title (English)</label><input id="sNameEn" maxlength="80">
+    <fieldset class="accset"><legend>🧭 Διαδρομές χρηστών (Supabase)</legend>
+      <label for="sRUrl">Project URL</label><input id="sRUrl" placeholder="https://xxxx.supabase.co" autocomplete="off">
+      <label for="sRKey">Publishable key</label><input id="sRKey" placeholder="sb_publishable_…" autocomplete="off">
+      <p class="small-note">Μόνο το <b>publishable</b> κλειδί (είναι δημόσιο). Ποτέ το secret. Αφήστε κενά για απενεργοποίηση.</p>
+    </fieldset>
     <label class="check"><input type="checkbox" id="sCenter"> Αρχική θέση χάρτη = ό,τι βλέπω τώρα</label>
     <div class="btns"><button class="btn" type="button" id="setCancel">Άκυρο</button><button class="btn dark" type="submit">Αποθήκευση</button>
       <button class="btn red wide" type="button" id="logoutBtn">Αποσύνδεση από αυτή τη συσκευή</button></div>
@@ -195,6 +212,7 @@ function drawMarkers() {
   }
 }
 function render() {
+  if (radm) return renderRoutesAdmin();
   if (selected) {
     const p = selected, c = CATS[p.cat];
     const missing = [!p.photo && "φωτογραφία", !p.name_en && "αγγλικό όνομα", p.desc && !p.desc_en && "αγγλική περιγραφή"].filter(Boolean);
@@ -309,10 +327,15 @@ const showMe = (ll, acc) => {
 $("#addHere").addEventListener("click", () => gps((ll, acc) => { showMe(ll, acc); pending = ll; openForm(null); }));
 
 /* ---------- ρυθμίσεις ---------- */
-$("#settingsBtn").addEventListener("click", () => { $("#sName").value = data.settings.name; $("#sNameEn").value = data.settings.name_en || ""; $("#sCenter").checked = false; $("#setDlg").showModal(); });
+$("#settingsBtn").addEventListener("click", () => { $("#sName").value = data.settings.name; $("#sNameEn").value = data.settings.name_en || "";
+  $("#sRUrl").value = data.settings.routesUrl || ""; $("#sRKey").value = data.settings.routesKey || ""; $("#sCenter").checked = false; $("#setDlg").showModal(); });
 $("#setCancel").addEventListener("click", () => $("#setDlg").close());
 $("#setForm").addEventListener("submit", e => {
   e.preventDefault(); data.settings.name = $("#sName").value.trim() || data.settings.name; data.settings.name_en = $("#sNameEn").value.trim();
+  const ru = $("#sRUrl").value.trim().replace(/\/+$/, ""), rk = $("#sRKey").value.trim();
+  if (rk.startsWith("sb_secret")) { toast("Αυτό είναι το secret κλειδί – βάλτε το publishable!", 6000); return; }
+  if (ru) data.settings.routesUrl = ru; else delete data.settings.routesUrl;
+  if (rk) data.settings.routesKey = rk; else delete data.settings.routesKey;
   if ($("#sCenter").checked) { const c = map.getCenter(); data.settings.center = [+c.lat.toFixed(6), +c.lng.toFixed(6)]; data.settings.zoom = map.getZoom(); data.settings.fixedView = true; }
   $("#orgName").textContent = data.settings.name; $("#setDlg").close(); push("Ρυθμίσεις χάρτη");
 });
@@ -323,6 +346,7 @@ $("#q").addEventListener("input", () => { selected = null; refresh(); });
 sheetDrag($("#sheetBox"), $("#grip"), () => { const s = $("#sheetBox");
   if (s.classList.contains("small")) s.classList.remove("small"); else if (s.classList.contains("big")) s.classList.replace("big", "small"); else s.classList.add("big"); });
 $("#sheet").addEventListener("click", e => {
+  if (radm) return routesAdminClick(e);
   const it = e.target.closest(".item"); if (it) return select(it.dataset.id);
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "backBtn") { selected = null; refresh(); }
@@ -336,6 +360,85 @@ $("#sheet").addEventListener("click", e => {
   }
 });
 $("#sheet").addEventListener("keydown", e => { const it = e.target.closest(".item"); if (it && e.key === "Enter") select(it.dataset.id); });
+
+/* ---------- έγκριση διαδρομών χρηστών (Supabase Auth – χωρίς secret κλειδί στον browser) ---------- */
+const SBKEY = "campusmap.sbadmin.v1";
+let radm = null, routeLayer = null;
+const sbBase = () => (data.settings.routesUrl || "").replace(/\/+$/, "");
+async function sbToken() {
+  let s = ls.get(SBKEY); if (!s) return null;
+  if (Date.now() > s.exp - 60000) {
+    const r = await fetch(`${sbBase()}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: { apikey: data.settings.routesKey, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: s.refresh }) });
+    if (!r.ok) { ls.del(SBKEY); return null; }
+    const j = await r.json(); s = { access: j.access_token, refresh: j.refresh_token, exp: Date.now() + j.expires_in * 1000, email: s.email }; ls.set(SBKEY, s);
+  }
+  return s.access;
+}
+async function sb(path, opt = {}) {
+  const tok = await sbToken(); if (!tok) throw new Error("login");
+  const r = await fetch(`${sbBase()}/rest/v1/${path}`, { ...opt, headers: { apikey: data.settings.routesKey, Authorization: "Bearer " + tok, "Content-Type": "application/json", ...(opt.headers || {}) } });
+  if (r.status === 401) { ls.del(SBKEY); throw new Error("login"); }
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.status === 204 ? null : r.json();
+}
+$("#routesAdmBtn").addEventListener("click", async () => {
+  if (!data.settings.routesUrl || !data.settings.routesKey) { toast("Βάλτε πρώτα URL και publishable key του Supabase στις Ρυθμίσεις", 5000); return; }
+  if (!ls.get(SBKEY)) { $("#sbDlg").showModal(); return; }
+  radm = { tab: "pending", items: null }; selected = null; loadRoutesAdmin();
+});
+$("#sbCancel").addEventListener("click", () => $("#sbDlg").close());
+$("#sbForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const r = await fetch(`${sbBase()}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: data.settings.routesKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: $("#sbEmail").value.trim(), password: $("#sbPass").value }) });
+  if (!r.ok) { toast("Λάθος email ή κωδικός", 4000); return; }
+  const j = await r.json(); ls.set(SBKEY, { access: j.access_token, refresh: j.refresh_token, exp: Date.now() + j.expires_in * 1000, email: j.user?.email });
+  $("#sbPass").value = ""; $("#sbDlg").close(); radm = { tab: "pending", items: null }; selected = null; loadRoutesAdmin();
+});
+async function loadRoutesAdmin() {
+  radm.items = null; render();
+  try { radm.items = await sb(`routes?select=*&status=eq.${radm.tab}&order=created_at.desc&limit=300`); }
+  catch (e) { if (e.message === "login") { radm = null; render(); $("#sbDlg").showModal(); return; } radm.error = e.message; }
+  render();
+}
+function drawRoute(r) {
+  if (routeLayer) map.removeLayer(routeLayer);
+  const ll = r.points.map(p => [p[0], p[1]]);
+  routeLayer = L.layerGroup([L.polyline(ll, { color: "#fff", weight: 9 }), L.polyline(ll, { color: "#d81b60", weight: 5 }),
+    L.circleMarker(ll[0], { radius: 8, color: "#fff", weight: 3, fillColor: "#2e7d32", fillOpacity: 1 }).bindTooltip("🏁 " + r.start_label, { permanent: true, direction: "top", className: "lbl" })]).addTo(map);
+  map.fitBounds(L.latLngBounds(ll).pad(.2), { maxZoom: 19 });
+}
+function renderRoutesAdmin() {
+  const v = radm, name = id => (data.places.find(p => p.id === id) || {}).name || id;
+  const tab = (k, l) => `<button class="chip${v.tab === k ? " on" : ""}" data-tab="${k}" style="border:1px solid var(--line)">${l}</button>`;
+  const list = v.error ? `<p class="empty">Σφάλμα: ${esc(v.error)}</p>` : !v.items ? `<p class="empty">Φόρτωση…</p>` : !v.items.length ? `<p class="empty">Καμία διαδρομή.</p>` :
+    v.items.map(r => `<div class="item route" data-rid="${r.id}"><div class="dot" style="background:#2e7d32">🏁</div>
+      <div><b>${esc(r.start_label)} → ${esc(name(r.place_id))}</b><span>${Math.round(r.distance_m || 0)} μ. · ${Math.max(1, Math.round((r.duration_s || 0) / 60))}′ · ${new Date(r.created_at).toLocaleString("el-GR")}</span></div>
+      <div class="btns" style="flex-basis:100%;margin-top:6px">
+        <button class="btn" data-act="show">Εμφάνιση</button>
+        ${v.tab !== "approved" ? `<button class="btn dark" data-act="approved">✓ Έγκριση</button>` : ""}
+        ${v.tab !== "rejected" ? `<button class="btn red" data-act="rejected">✕ Απόρριψη</button>` : ""}
+        ${v.tab !== "pending" ? `<button class="btn red" data-act="delete">🗑 Διαγραφή</button>` : ""}
+      </div></div>`).join("");
+  $("#sheet").innerHTML = `<div class="card"><button class="back" data-act="close">← Πίσω στα σημεία</button><h2>Διαδρομές χρηστών</h2>
+    <div class="chips" style="padding-left:0">${tab("pending", "Προς έγκριση")}${tab("approved", "Εγκεκριμένες")}${tab("rejected", "Απορριφθείσες")}</div>
+    ${list}<p class="small-note">Συνδεδεμένος ως ${esc(ls.get(SBKEY)?.email || "")} · <button class="back" data-act="logout" style="display:inline;min-height:0;padding:0">Αποσύνδεση</button></p></div>`;
+}
+async function routesAdminClick(e) {
+  const tb = e.target.closest("[data-tab]"); if (tb) { radm.tab = tb.dataset.tab; return loadRoutesAdmin(); }
+  const b = e.target.closest("[data-act]"); const it = e.target.closest(".item.route");
+  const act = b ? b.dataset.act : it ? "show" : null; if (!act) return;
+  if (act === "close") { radm = null; if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; } return refresh(); }
+  if (act === "logout") { ls.del(SBKEY); radm = null; return refresh(); }
+  const r = radm.items.find(x => String(x.id) === it.dataset.rid); if (!r) return;
+  if (act === "show") return drawRoute(r);
+  try {
+    if (act === "delete") { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Σίγουρα;"; return; } await sb(`routes?id=eq.${r.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }); }
+    else await sb(`routes?id=eq.${r.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: act }) });
+    toast(act === "approved" ? "Εγκρίθηκε – φαίνεται αμέσως στους χρήστες" : act === "rejected" ? "Απορρίφθηκε" : "Διαγράφηκε");
+    if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; } loadRoutesAdmin();
+  } catch (err) { toast(err.message === "login" ? "Η σύνδεση έληξε – συνδεθείτε ξανά" : "Σφάλμα: " + err.message, 4500); }
+}
 
 /* ---------- εκκίνηση ---------- */
 async function start() {

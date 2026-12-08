@@ -47,6 +47,17 @@
   <div class="btns"><button class="btn dark wide" id="a11yClose" data-i18n="close">Κλείσιμο</button></div>
 </dialog>
 
+<dialog id="recDlg" aria-labelledby="recTitle">
+  <form id="recForm">
+    <h2 id="recTitle" data-i18n="recTitle">Αποθήκευση διαδρομής</h2>
+    <p class="meta" id="recSum"></p>
+    <label for="recFrom" data-i18n="recFrom">Από πού ξεκινήσατε;</label>
+    <input id="recFrom" required maxlength="120" data-i18n-ph="recFromPh" autocomplete="off">
+    <label class="check"><input type="checkbox" id="recOk" required> <span data-i18n="recConsent"></span></label>
+    <div class="btns"><button class="btn" type="button" id="recLater" data-i18n="recLater">Αργότερα</button><button class="btn dark" type="submit" data-i18n="recSend">Αποστολή</button></div>
+  </form>
+</dialog>
+
 <dialog id="qrDlg" aria-labelledby="qrTitle">
   <div class="qrbox"><h2 id="qrTitle"></h2><div id="qrSvg"></div><p class="small-note" data-i18n="qrHint"></p><div class="url" id="qrUrl"></div></div>
   <div class="btns">
@@ -63,7 +74,7 @@
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
-        icon, tipOffset, meIcon, Heading, Voice, Wake, A11y, qrSvg, qrPng, mapLinks, sheetDrag, ARRIVE_M, NEAR_M } = CM;
+        icon, tipOffset, meIcon, Heading, Voice, Wake, A11y, qrSvg, qrPng, pathLength, simplify, routesApi, ls, mapLinks, sheetDrag, ARRIVE_M, NEAR_M } = CM;
 applyI18n();
 
 let data, map, layer, places = [], filter = "all", selected = null;
@@ -150,7 +161,7 @@ function renderCard() {
   const s = navOn ? navState(p) : { k: "off" };
   const close = s.k === "near" || s.k === "arrived";
   $("#sheet").innerHTML = `<div class="card">
-    <button class="back" id="backBtn">${t("back")}</button>${navBlock(p, s)}${close ? photoBlock(p, true) : ""}
+    <button class="back" id="backBtn">${t("back")}</button>${recBlock(p)}${navBlock(p, s)}${close ? photoBlock(p, true) : ""}
     <div class="cat" style="color:${c.c}">${esc(catLabel(p.cat))}</div>
     <h2>${esc(f(p, "name"))}</h2>
     ${f(p, "where") ? `<div class="meta">${esc(f(p, "where"))}</div>` : ""}
@@ -166,11 +177,14 @@ function renderCard() {
       <button class="btn" id="shareBtn">${t("share")}</button>
       <button class="btn" id="qrBtn">▦ ${t("qr")}</button>
       ${Voice.supported ? `<button class="btn wide" id="readBtn">${reading ? t("stopRead") : t("readAloud")}</button>` : ""}
+      ${api ? `<button class="btn wide" id="routesBtn">${t("routes")}</button>` : ""}
+      ${api && !rec ? `<button class="btn wide" id="recBtn">${t("recStart")}</button>` : ""}
+      ${api && drafts().some(d => d.place_id === p.id) ? `<button class="btn wide" id="draftBtn">${t("recDraft")}</button>` : ""}
     </div>${close ? "" : photoBlock(p)}</div>`;
   lastCard = Date.now();
 }
 
-const render = () => selected ? renderCard() : renderList();
+const render = () => selected ? (routesView ? renderRoutes() : renderCard()) : renderList();
 function refresh() { drawChips(); drawMarkers(); render(); drawLine(); }
 
 function select(id, pan) {
@@ -183,7 +197,120 @@ function select(id, pan) {
     history.replaceState(null, "", location.pathname + location.search);
     if (navOn) stopNav();
   }
+  routesView = null; clearRoute();
   drawMarkers(); render(); drawLine(); $("#sheet").scrollTop = 0;
+}
+
+/* ---------- καταγραφή διαδρομής ---------- */
+let api = null, rec = null;
+const DKEY = "campusmap.drafts";
+const drafts = () => ls.get(DKEY) || [];
+const saveDrafts = d => ls.set(DKEY, d.slice(-5));
+function recBlock(p) {
+  if (!rec || rec.placeId !== p.id) return "";
+  const d = pathLength(rec.pts), m = Math.max(0, Math.round((Date.now() - rec.t0) / 60000));
+  return `<div class="nav rec"><div class="arrow recdot" aria-hidden="true">●</div><div><strong>${t("recOn")}</strong>${fmt(d)} · ${m}′ · ${rec.pts.length} ${t("pointsN")}</div></div>
+    <div class="btns" style="margin:-2px 0 10px"><button class="btn dark" id="recStop">${t("recStop")}</button><button class="btn" id="recCancel">${t("recCancel")}</button></div>`;
+}
+function recStart() {
+  if (!api) return toast(t("recNoServer"), 4000);
+  rec = { placeId: selected.id, pts: [], t0: Date.now(), prompted: false,
+          line: L.polyline([], { color: "#d81b60", weight: 5, opacity: .85, interactive: false }).addTo(map) };
+  Wake.on(); startWatch(); if (me) recAdd(me);
+  toast(t("recHint"), 6000); render();
+}
+function recAdd(m) {
+  if (!rec || m.acc > 30) return;
+  const last = rec.pts[rec.pts.length - 1];
+  if (!last || dist({ lat: last[0], lng: last[1] }, m) >= Math.max(3, m.acc / 2)) {
+    if (rec.pts.length < 4000) { rec.pts.push([+m.lat.toFixed(6), +m.lng.toFixed(6)]); rec.line.addLatLng([m.lat, m.lng]); }
+  }
+  /* στον προορισμό: πρόταση αποθήκευσης */
+  const p = places.find(x => x.id === rec.placeId);
+  if (p && !rec.prompted && dist(m, p) <= ARRIVE_M && pathLength(rec.pts) >= 20) { rec.prompted = true; A11y.buzz([200, 100, 200]); openRecDlg(t("recArrived")); }
+}
+function recEnd() {
+  if (!rec) return; map.removeLayer(rec.line); rec = null;
+  if (!navOn) Wake.off(); if (!needWatch()) stopAll(); else render();
+}
+let pendingRoute = null;
+function openRecDlg(msg, draft) {
+  if (draft) pendingRoute = draft;
+  else {
+    if (pathLength(rec.pts) < 20) return toast(t("recShort"), 4000);
+    const pts = simplify(rec.pts, 1.5);
+    pendingRoute = { place_id: rec.placeId, start_lat: pts[0][0], start_lng: pts[0][1], points: pts,
+      distance_m: Math.round(pathLength(pts)), duration_s: Math.round((Date.now() - rec.t0) / 1000), lang: CM.LANG, start_label: "" };
+  }
+  const r = pendingRoute;
+  $("#recSum").textContent = (msg ? msg + " " : "") + `${fmt(r.distance_m)} · ${Math.max(1, Math.round(r.duration_s / 60))}′ · ${r.points.length} ${t("pointsN")}`;
+  $("#recFrom").value = r.start_label || ""; $("#recOk").checked = false;
+  $("#recDlg").showModal();
+}
+function keepDraft() { if (!pendingRoute) return; const d = drafts().filter(x => x.created !== pendingRoute.created);
+  pendingRoute.created = pendingRoute.created || Date.now(); d.push(pendingRoute); saveDrafts(d); }
+$("#recForm").addEventListener("submit", async e => {
+  e.preventDefault(); const r = pendingRoute; if (!r) return;
+  r.start_label = $("#recFrom").value.trim(); if (!r.start_label || !$("#recOk").checked) return;
+  const btn = e.submitter || $("#recForm [type=submit]"); btn.disabled = true;
+  const { created, ...body } = r;
+  try {
+    await api.submit(body);
+    saveDrafts(drafts().filter(x => x.created !== r.created)); pendingRoute = null;
+    $("#recDlg").close(); toast(t("recSent"), 4500); recEnd();
+  } catch (err) { keepDraft(); $("#recDlg").close(); toast(t("recFail"), 5000); recEnd(); }
+  finally { btn.disabled = false; }
+});
+$("#recLater").addEventListener("click", () => { keepDraft(); $("#recDlg").close(); recEnd(); });
+
+/* ---------- διαδρομές άλλων χρηστών ---------- */
+let routesView = null, routeLayer = null, shownRoute = null;
+/* χωράει τα όρια στο ορατό κομμάτι του χάρτη (ανάμεσα στην πάνω μπάρα και το κάτω πλαίσιο) */
+function fitVisible(b) {
+  const top = $(".top").getBoundingClientRect().bottom + 30, sh = $("#sheetBox").getBoundingClientRect();
+  const wide = window.innerWidth >= 820;
+  map.fitBounds(b, { paddingTopLeft: [wide ? sh.right + 30 : 30, top], paddingBottomRight: [70, wide ? 30 : window.innerHeight - sh.top + 30], maxZoom: 19 });
+}
+function clearRoute() { if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; } shownRoute = null; }
+function showRoute(r, fit = true) {
+  clearRoute(); shownRoute = r.id;
+  const ll = r.points.map(p => [p[0], p[1]]);
+  routeLayer = L.layerGroup([
+    L.polyline(ll, { color: "#ffffff", weight: 9, opacity: .9, interactive: false }),
+    L.polyline(ll, { color: "#1565c0", weight: 5, interactive: false }),
+    L.circleMarker(ll[0], { radius: 8, color: "#fff", weight: 3, fillColor: "#2e7d32", fillOpacity: 1 }).bindTooltip("🏁 " + r.start_label, { permanent: true, direction: "top", className: "lbl", offset: [0, -8] })
+  ]).addTo(map);
+  if (fit) fitVisible(L.latLngBounds(ll));
+}
+async function openRoutes() {
+  routesView = { loading: true }; render();
+  let items;
+  try { items = await api.list(selected.id); } catch (e) { routesView = { error: true }; return render(); }
+  let pos = me;
+  if (!pos && "geolocation" in navigator) pos = await new Promise(res => navigator.geolocation.getCurrentPosition(
+      x => res({ lat: x.coords.latitude, lng: x.coords.longitude }), () => res(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }));
+  items = items.filter(r => Array.isArray(r.points) && r.points.length > 1);
+  if (pos) items.forEach(r => r._d = dist(pos, { lat: r.start_lat, lng: r.start_lng }));
+  items.sort(pos ? (a, b) => a._d - b._d : (a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  if (!selected) return;
+  routesView = { items, near: !!pos }; render();
+  if (items[0]) showRoute(items[0]);
+}
+function renderRoutes() {
+  const v = routesView, p = selected;
+  let body;
+  if (v.loading) body = `<p class="empty">${t("routesLoading")}</p>`;
+  else if (v.error) body = `<p class="empty">${t("routesFail")}</p>`;
+  else if (!v.items.length) body = `<p class="empty">${t("routesNone")}</p>`;
+  else body = `<div class="count">${v.near ? t("sortedNear") : t("sortedNew")}</div>` + v.items.map(r => `
+    <div class="item route${shownRoute === r.id ? " on" : ""}" data-rid="${r.id}" tabindex="0" role="button" aria-pressed="${shownRoute === r.id}">
+      <div class="dot" style="background:#2e7d32">🏁</div>
+      <div><b>${esc(r.start_label)}</b><span>${tf("routeLen", { d: fmt(r.distance_m || 0), m: Math.max(1, Math.round((r.duration_s || r.distance_m / 1.3) / 60)) })}</span>
+      ${r._d != null ? `<span class="away">${tf("startAway", { d: fmt(r._d) })}</span>` : ""}</div>
+      ${shownRoute === r.id ? `<button class="btn dark follow" data-follow="${r.id}">${t("followRoute")}</button>` : ""}
+    </div>`).join("");
+  $("#sheet").innerHTML = `<div class="card"><button class="back" id="backCardBtn">${t("backCard")}</button>
+    <h2>${t("routes").replace(/^\S+\s/, "")}</h2><div class="meta">→ ${esc(f(p, "name"))}</div>${body}</div>`;
 }
 
 /* ---------- ανακοινώσεις για αναγνώστες οθόνης + δόνηση ---------- */
@@ -242,13 +369,14 @@ function startWatch() {
   gps.reset();
   watchId = navigator.geolocation.watchPosition(pos => {
     me = gps.add(pos.coords);
+    if (rec) recAdd(me);
     Heading.fromGps(pos.coords);
     const ll = [me.lat, me.lng];
     if (!meMarker) { meMarker = L.marker(ll, { icon: meIcon(), zIndexOffset: 2000, interactive: false }).addTo(map);
       meCircle = L.circle(ll, { radius: me.acc, color: "#1a73e8", weight: 1, fillOpacity: .08, interactive: false }).addTo(map); }
     else { meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(me.acc); }
     if (followCenter) map.panTo(ll, { animate: true });
-    else if (navOn && selected && !fitted) { map.fitBounds(L.latLngBounds([ll, [selected.lat, selected.lng]]).pad(.35), { maxZoom: 20 }); fitted = true; }
+    else if (navOn && selected && !fitted) { fitVisible(L.latLngBounds([ll, [selected.lat, selected.lng]])); fitted = true; }
     drawLine(); drawCone();
     if (selected) { renderCard(); guide(); announce(); } else if (!document.activeElement || !document.activeElement.closest(".sheet")) renderList();
   }, err => {
@@ -264,7 +392,7 @@ function stopAll() {
   $("#nearBtn").classList.remove("on"); $("#nearBtn").setAttribute("aria-pressed", "false");
   drawLine(); render();
 }
-const needWatch = () => navOn || nearOn || follow;
+const needWatch = () => navOn || nearOn || follow || !!rec;
 
 async function setFollow(on) {
   if (on) {
@@ -329,7 +457,7 @@ sheetDrag($("#sheetBox"), $("#grip"), () => { const s = $("#sheetBox");
   else if (s.classList.contains("big")) s.classList.replace("big", "small");
   else s.classList.add("big"); });
 $("#sheet").addEventListener("click", async e => {
-  const it = e.target.closest(".item"); if (it) { select(it.dataset.id, true); return; }
+  const it = e.target.closest(".item:not(.route)"); if (it) { select(it.dataset.id, true); return; }
   const id = e.target.closest("button")?.id;
   if (id === "backBtn") select(null);
   if (id === "goBtn") navOn ? stopNav() : startNav();
@@ -340,13 +468,24 @@ $("#sheet").addEventListener("click", async e => {
     renderCard(); $("#readBtn")?.focus();
   }
   if (id === "qrBtn") openQr(selected);
+  if (id === "recBtn") recStart();
+  if (id === "recStop") openRecDlg();
+  if (id === "recCancel") recEnd();
+  if (id === "draftBtn") { const d = drafts().filter(x => x.place_id === selected.id).pop(); if (d) openRecDlg("", d); }
+  if (id === "routesBtn") openRoutes();
+  if (id === "backCardBtn") { routesView = null; if (!navOn) clearRoute(); render(); }
+  const fb = e.target.closest("[data-follow]");
+  if (fb) { routesView = null; render(); if (!navOn) startNav(); return; }
+  const ri = e.target.closest(".item.route");
+  if (ri && !fb) { const r = routesView.items.find(x => String(x.id) === ri.dataset.rid); if (r) { showRoute(r); render(); } }
   if (id === "shareBtn") {
     const url = placeUrl(selected);
     try { if (navigator.share) { await navigator.share({ title: f(selected, "name"), url }); return; } } catch (err) { if (err.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(url); toast(t("copied")); } catch (err) { toast(url, 6000); }
   }
 });
-$("#sheet").addEventListener("keydown", e => { const it = e.target.closest(".item"); if (it && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(it.dataset.id, true); } });
+$("#sheet").addEventListener("keydown", e => { const it = e.target.closest(".item"); if (!it || (e.key !== "Enter" && e.key !== " ") || e.target.closest("button")) return;
+  e.preventDefault(); if (it.classList.contains("route")) it.click(); else select(it.dataset.id, true); });
 /* ---------- QR code σημείου ---------- */
 const placeUrl = p => location.origin + location.pathname + (CM.LANG === "en" ? "?lang=en" : "") + "#" + encodeURIComponent(p.id);
 let qrFor = null;
@@ -390,6 +529,7 @@ document.addEventListener("visibilitychange", async () => {
 (async () => {
   data = await loadPublic();
   places = data.places;
+  api = routesApi(data.settings);
   const title = f(data.settings, "name"); document.title = title; $("#orgName").textContent = title;
   map = makeMap(data.settings);
   layer = L.layerGroup().addTo(map);

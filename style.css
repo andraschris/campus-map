@@ -139,3 +139,13 @@ html.a-contrast .acc span{background:#fff;border:2px solid #000;color:#000}
 .layeropt.on{border-color:var(--acc);background:#fff4ea}
 .layeropt:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 html.base-dark .leaflet-tooltip.lbl{background:#fff;color:#14202b}
+
+/* καταγραφή και προβολή διαδρομών */
+.nav.rec{background:#ad1457}
+.recdot{color:#ff8a80;font-size:22px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.item.route{flex-wrap:wrap}
+.item.route.on{background:#e8f1fb;border-radius:12px;padding-inline:8px}
+.item .away{display:block;color:#1565c0;font-weight:700}
+.item .follow{flex-basis:100%;margin-top:8px}
+html.a-contrast .item.route.on{background:#fff;outline:3px solid #000}

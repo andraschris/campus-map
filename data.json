@@ -44,6 +44,14 @@
       "cat": "hall",
       "lat": 40.655504,
       "lng": 22.803214
+    },
+    {
+      "id": "aithoysa-121-tpw",
+      "name": "Αίθουσα 121",
+      "cat": "hall",
+      "accessible": true,
+      "lat": 40.655977,
+      "lng": 22.804036
     }
   ]
 }

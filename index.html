@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Χάρτης Πανεπιστημιούπολης</title>
+<meta name="theme-color" content="#0f3d5e">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: καθαρό, λειτουργικό, σαν πινακίδα σήμανσης πανεπιστημίου
+   IDEA: ο χάρτης με τις πινακίδες κατεύθυνσης της πανεπιστημιούπολης
+   PICTURE: ο ίδιος ο χάρτης σε όλη την οθόνη, κάρτα στόχου από κάτω
+   COLOUR: βαθύ μπλε #0f3d5e, λευκό, πορτοκαλί σήμανσης #f08a24
+   LAYOUT: μπάρα αναζήτησης πάνω, χάρτης, συρτάρι λίστας/κάρτας κάτω */
+:root{--blue:#0f3d5e;--acc:#f08a24;--bg:#fff;--ink:#14202b;--mute:#5b6b78;--line:#e2e7ec}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:16px/1.45 Manrope,system-ui,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
+button,input,select,textarea{font:inherit}
+#map{position:fixed;inset:0;z-index:1}
+.top{position:fixed;z-index:500;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) 10px 8px;background:linear-gradient(var(--blue),var(--blue) 70%,transparent)}
+.top h1{margin:0 4px 8px;color:#fff;font-size:18px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top h1 small{font-size:12px;font-weight:700;background:var(--acc);color:#fff;padding:3px 8px;border-radius:99px}
+.search{display:flex;gap:6px}
+.search input{flex:1;height:46px;border:0;border-radius:12px;padding:0 14px;font-size:16px;box-shadow:0 2px 8px #0003}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 2px;scrollbar-width:none}
+.chip{flex:none;border:0;border-radius:99px;padding:7px 12px;background:#fff;color:var(--ink);font-size:14px;font-weight:700;box-shadow:0 1px 4px #0002}
+.chip.on{background:var(--acc);color:#fff}
+.sheet{position:fixed;z-index:600;left:0;right:0;bottom:0;max-height:52vh;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0003;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+@media(min-width:900px){.sheet{left:12px;bottom:12px;width:380px;border-radius:18px;max-height:70vh}}
+.grip{width:40px;height:5px;border-radius:9px;background:var(--line);margin:8px auto 4px;flex:none}
+.sheet-body{overflow:auto;padding:4px 14px 14px}
+.item{display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.item:last-child{border:0}
+.dot{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px}
+.item b{display:block}.item span{color:var(--mute);font-size:14px}
+.card h2{margin:6px 0 2px;font-size:22px;line-height:1.15}
+.meta{color:var(--mute);font-size:14px;margin-bottom:8px}
+.card p{margin:6px 0 12px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{min-height:46px;border:0;border-radius:12px;padding:10px 12px;font-weight:800;cursor:pointer;background:#eef2f5;color:var(--ink);text-decoration:none;display:flex;align-items:center;justify-content:center;text-align:center;font-size:15px}
+.btn.main{background:var(--acc);color:#fff;grid-column:1/-1;font-size:17px}
+.btn.dark{background:var(--blue);color:#fff}
+.btn.red{background:#fde8e8;color:#b42318}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.nav{display:flex;align-items:center;gap:14px;background:var(--blue);color:#fff;border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.arrow{flex:none;width:54px;height:54px;border-radius:50%;background:#fff2;display:grid;place-items:center;transition:transform .4s}
+.nav strong{font-size:26px;display:block;line-height:1.1}
+.back{border:0;background:none;color:var(--blue);font-weight:800;padding:6px 0;cursor:pointer}
+.pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 6px #0005;display:grid;place-items:center}
+.pin i{transform:rotate(45deg);color:#fff;font-style:normal;font-weight:800;font-size:12px}
+.pin.sel{outline:4px solid var(--acc)}
+.me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px #1a73e855}
+.admin{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.admin .btn{min-height:40px;font-size:14px;padding:6px 10px}
+.hint{position:fixed;z-index:700;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--blue);color:#fff;padding:12px 16px;border-radius:12px;font-weight:700;display:none}
+dialog{border:0;border-radius:16px;padding:18px;width:min(440px,94vw);box-shadow:0 10px 40px #0005}
+dialog::backdrop{background:#0008}
+dialog label{display:block;font-size:14px;font-weight:700;margin:10px 0 4px}
+dialog input,dialog select,dialog textarea{width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px}
+.toast{position:fixed;z-index:900;left:50%;bottom:24px;transform:translateX(-50%);background:#14202b;color:#fff;padding:10px 16px;border-radius:10px;display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<header class="top">
+  <h1><span id="orgName">Χάρτης Πανεπιστημιούπολης</span><small id="adminBadge" hidden>Διαχείριση</small></h1>
+  <div class="search"><input id="q" type="search" placeholder="Αναζήτηση κτιρίου, εργαστηρίου, αίθουσας…" autocomplete="off"></div>
+  <div class="chips" id="chips"></div>
+  <div class="admin" id="adminBar" hidden>
+    <button class="btn dark" id="addBtn">+ Νέο σημείο</button>
+    <button class="btn" id="centerBtn">Ορισμός κέντρου</button>
+    <button class="btn" id="exportBtn">Εξαγωγή places.json</button>
+    <label class="btn" for="importFile">Εισαγωγή</label><input type="file" id="importFile" accept=".json" hidden>
+  </div>
+</header>
+
+<section class="sheet"><div class="grip"></div><div class="sheet-body" id="sheet"></div></section>
+<div class="hint" id="hint">Πατήστε στον χάρτη για να τοποθετήσετε το σημείο</div>
+<div class="toast" id="toast"></div>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h2 style="margin:0 0 4px" id="dlgTitle">Νέο σημείο</h2>
+    <label for="fName">Όνομα *</label><input id="fName" required>
+    <label for="fCat">Κατηγορία</label><select id="fCat"></select>
+    <label for="fWhere">Κτίριο / όροφος / αίθουσα</label><input id="fWhere" placeholder="π.χ. Κτίριο Β, 1ος όροφος, Β104">
+    <label for="fDesc">Περιγραφή – οδηγίες πρόσβασης</label><textarea id="fDesc" rows="3"></textarea>
+    <div class="btns" style="margin-top:14px">
+      <button class="btn" type="button" id="cancelBtn">Άκυρο</button>
+      <button class="btn dark" type="submit">Αποθήκευση</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+/* ======== ΡΥΘΜΙΣΕΙΣ – αλλάξτε τα για τον οργανισμό σας ======== */
+const CONFIG = {
+  orgName: "Χάρτης Πανεπιστημιούπολης",
+  center: [40.6574, 22.8030],   // κέντρο χάρτη (lat, lng)
+  zoom: 17,
+  dataUrl: "places.json",        // αρχείο με τα σημεία, δίπλα στο HTML
+  arriveMeters: 20               // απόσταση που θεωρείται «φτάσατε»
+};
+const CATS = {
+  building:{label:"Κτίριο",c:"#0f3d5e",i:"Κ"},
+  lab:{label:"Εργαστήριο",c:"#7a3fb0",i:"Ε"},
+  hall:{label:"Αμφιθέατρο / Αίθουσα",c:"#0a8a6a",i:"Α"},
+  office:{label:"Γραμματεία / Γραφείο",c:"#c0392b",i:"Γ"},
+  library:{label:"Βιβλιοθήκη",c:"#a0522d",i:"Β"},
+  food:{label:"Εστίαση",c:"#d68910",i:"Φ"},
+  parking:{label:"Στάθμευση / Είσοδος",c:"#5b6b78",i:"P"}
+};
+/* Δείγμα – σβήστε το όταν βάλετε τα δικά σας σημεία */
+const SAMPLE = [
+  {id:"p1",name:"Κεντρικό Κτίριο Διοίκησης",cat:"building",where:"Ισόγειο",desc:"Δείγμα σημείου – αντικαταστήστε το.",lat:40.6576,lng:22.8026},
+  {id:"p2",name:"Εργαστήριο Πληροφορικής 1",cat:"lab",where:"Κτίριο Β, 1ος όροφος",desc:"Δείγμα σημείου.",lat:40.6569,lng:22.8037},
+  {id:"p3",name:"Αμφιθέατρο Α",cat:"hall",where:"Κτίριο Α",desc:"Δείγμα σημείου.",lat:40.6580,lng:22.8040}
+];
+/* ============================================================== */
+
+const LS = "campusmap.places.v1", LSV = "campusmap.view.v1";
+const isAdmin = new URLSearchParams(location.search).has("admin");
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast = t => { const e = $("#toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 2500); };
+const ls = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
+
+let places = [], filter = "all", selected = null, navOn = false, watchId = null, me = null, adding = false, editId = null, pendingLatLng = null;
+document.title = CONFIG.orgName; $("#orgName").textContent = CONFIG.orgName;
+
+const view = (isAdmin && ls.get(LSV)) || {center: CONFIG.center, zoom: CONFIG.zoom};
+const map = L.map("map", {zoomControl:false}).setView(view.center, view.zoom);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:20, maxNativeZoom:19, attribution:"© OpenStreetMap"}).addTo(map);
+L.control.zoom({position:"topright"}).addTo(map);
+map.getContainer().style.marginTop = "0";
+const layer = L.layerGroup().addTo(map);
+let meMarker = null, meCircle = null, line = null;
+
+const icon = (p, sel) => { const c = CATS[p.cat] || CATS.building;
+  return L.divIcon({className:"", iconSize:[30,30], iconAnchor:[15,30],
+    html:`<div class="pin${sel?" sel":""}" style="background:${c.c}"><i>${c.i}</i></div>`}); };
+
+function visible(){
+  const q = $("#q").value.trim().toLowerCase();
+  return places.filter(p => (filter === "all" || p.cat === filter) &&
+    (!q || [p.name, p.where, p.desc, (CATS[p.cat]||{}).label].join(" ").toLowerCase().includes(q)));
+}
+
+function drawMarkers(){
+  layer.clearLayers();
+  for (const p of visible()){
+    const m = L.marker([p.lat, p.lng], {icon: icon(p, selected && selected.id === p.id), draggable: isAdmin}).addTo(layer);
+    m.on("click", () => select(p.id, true));
+    if (isAdmin) m.on("dragend", e => { const ll = e.target.getLatLng(); p.lat = +ll.lat.toFixed(6); p.lng = +ll.lng.toFixed(6); save(); toast("Η θέση ενημερώθηκε"); });
+  }
+}
+
+function drawChips(){
+  const all = [["all","Όλα"], ...Object.entries(CATS).filter(([k]) => places.some(p => p.cat === k)).map(([k,v]) => [k, v.label])];
+  $("#chips").innerHTML = all.map(([k,l]) => `<button class="chip${filter===k?" on":""}" data-k="${k}">${esc(l)}</button>`).join("");
+}
+
+function dist(a, b){ const R = 6371000, r = x => x*Math.PI/180;
+  const dLat = r(b.lat-a.lat), dLng = r(b.lng-a.lng);
+  const h = Math.sin(dLat/2)**2 + Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h)); }
+function bearing(a, b){ const r = x => x*Math.PI/180;
+  const y = Math.sin(r(b.lng-a.lng))*Math.cos(r(b.lat));
+  const x = Math.cos(r(a.lat))*Math.sin(r(b.lat)) - Math.sin(r(a.lat))*Math.cos(r(b.lat))*Math.cos(r(b.lng-a.lng));
+  return (Math.atan2(y, x)*180/Math.PI + 360) % 360; }
+const compass = d => ["Βόρεια","Βορειοανατολικά","Ανατολικά","Νοτιοανατολικά","Νότια","Νοτιοδυτικά","Δυτικά","Βορειοδυτικά"][Math.round(d/45)%8];
+const fmt = m => m < 1000 ? Math.round(m) + " μ." : (m/1000).toFixed(1) + " χλμ.";
+
+function renderList(){
+  const v = visible();
+  $("#sheet").innerHTML = v.length ? v.map(p => { const c = CATS[p.cat] || CATS.building;
+    const d = me ? " · " + fmt(dist(me, p)) : "";
+    return `<div class="item" data-id="${esc(p.id)}" tabindex="0"><div class="dot" style="background:${c.c}">${c.i}</div><div><b>${esc(p.name)}</b><span>${esc(p.where || c.label)}${d}</span></div></div>`; }).join("")
+    : `<p style="color:var(--mute)">${places.length ? "Δεν βρέθηκε κάτι με αυτή την αναζήτηση." : isAdmin ? "Δεν υπάρχουν σημεία ακόμη. Πατήστε «+ Νέο σημείο»." : "Δεν έχουν καταχωριστεί σημεία."}</p>`;
+}
+
+function renderCard(){
+  const p = selected, c = CATS[p.cat] || CATS.building;
+  const g = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=walking`;
+  const a = `https://maps.apple.com/?daddr=${p.lat},${p.lng}&dirflg=w`;
+  let nav = "";
+  if (navOn){
+    if (!me) nav = `<div class="nav"><div>Αναζήτηση θέσης σας…</div></div>`;
+    else { const d = dist(me, p), b = bearing(me, p);
+      nav = d <= CONFIG.arriveMeters
+        ? `<div class="nav"><div class="arrow">✓</div><div><strong>Φτάσατε!</strong>${esc(p.where || "")}</div></div>`
+        : `<div class="nav"><div class="arrow" style="transform:rotate(${b}deg)"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 2l7 18-7-4-7 4z" fill="#fff"/></svg></div><div><strong>${fmt(d)}</strong>${compass(b)} · ~${Math.max(1, Math.round(d/80))} λεπτά με τα πόδια</div></div>`; }
+  }
+  $("#sheet").innerHTML = `<div class="card">
+    <button class="back" id="backBtn">← Όλα τα σημεία</button>${nav}
+    <div class="meta" style="color:${c.c};font-weight:800">${esc(c.label)}</div>
+    <h2>${esc(p.name)}</h2>
+    ${p.where ? `<div class="meta">${esc(p.where)}</div>` : ""}
+    ${p.desc ? `<p>${esc(p.desc)}</p>` : ""}
+    <div class="btns">
+      <button class="btn main" id="goBtn">${navOn ? "Τέλος πλοήγησης" : "Οδήγησέ με εδώ"}</button>
+      <a class="btn dark" href="${g}" target="_blank" rel="noopener">Google Maps</a>
+      <a class="btn" href="${a}" target="_blank" rel="noopener">Apple Maps</a>
+      <button class="btn" id="linkBtn" style="grid-column:1/-1">Αντιγραφή συνδέσμου (για QR code)</button>
+      ${isAdmin ? `<button class="btn" id="editBtn">Επεξεργασία</button><button class="btn red" id="delBtn">Διαγραφή</button>` : ""}
+    </div></div>`;
+}
+
+function render(){ selected ? renderCard() : renderList(); }
+function refresh(){ drawChips(); drawMarkers(); render(); updateLine(); }
+
+function select(id, pan){
+  selected = places.find(p => p.id === id) || null;
+  if (selected){ history.replaceState(null, "", location.pathname + location.search + "#" + selected.id);
+    if (pan) map.panTo([selected.lat, selected.lng]); }
+  else { history.replaceState(null, "", location.pathname + location.search); stopNav(); }
+  drawMarkers(); render(); updateLine();
+}
+
+function updateLine(){
+  if (line){ map.removeLayer(line); line = null; }
+  if (navOn && me && selected) line = L.polyline([[me.lat, me.lng], [selected.lat, selected.lng]], {color:"#f08a24", weight:5, dashArray:"8 10"}).addTo(map);
+}
+
+function startNav(){
+  if (!("geolocation" in navigator)){ toast("Η συσκευή δεν υποστηρίζει εντοπισμό θέσης"); return; }
+  navOn = true; render(); let first = true;
+  watchId = navigator.geolocation.watchPosition(pos => {
+    me = {lat: pos.coords.latitude, lng: pos.coords.longitude};
+    const ll = [me.lat, me.lng];
+    if (!meMarker){ meMarker = L.marker(ll, {icon: L.divIcon({className:"", html:'<div class="me"></div>', iconSize:[18,18]})}).addTo(map);
+      meCircle = L.circle(ll, {radius: pos.coords.accuracy, color:"#1a73e8", weight:1, fillOpacity:.1}).addTo(map); }
+    else { meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(pos.coords.accuracy); }
+    if (first && selected){ map.fitBounds(L.latLngBounds([ll, [selected.lat, selected.lng]]).pad(.3)); first = false; }
+    updateLine(); if (selected) renderCard();
+  }, err => { toast(err.code === 1 ? "Επιτρέψτε την πρόσβαση στην τοποθεσία από τις ρυθμίσεις" : "Δεν βρέθηκε η θέση σας"); stopNav(); },
+  {enableHighAccuracy:true, maximumAge:3000, timeout:20000});
+}
+function stopNav(){ navOn = false; if (watchId !== null) navigator.geolocation.clearWatch(watchId); watchId = null; updateLine(); if (selected) renderCard(); }
+
+/* --- αποθήκευση / φόρτωση --- */
+function save(){ if (isAdmin) ls.set(LS, places); refresh(); }
+async function load(){
+  const local = isAdmin ? ls.get(LS) : null;
+  if (Array.isArray(local)){ places = local; }
+  else { try { const r = await fetch(CONFIG.dataUrl, {cache:"no-cache"}); if (!r.ok) throw 0; places = await r.json(); }
+         catch(e){ places = SAMPLE.slice(); } }
+  places = places.filter(p => p && isFinite(p.lat) && isFinite(p.lng)).map(p => ({...p, id: String(p.id || Math.random().toString(36).slice(2,8))}));
+  refresh();
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h && places.some(p => p.id === h)){ select(h, false); map.setView([selected.lat, selected.lng], 18); }
+}
+
+/* --- συμβάντα --- */
+$("#q").addEventListener("input", () => { selected = null; stopNav(); refresh(); });
+$("#chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; filter = b.dataset.k; selected = null; refresh(); });
+$("#sheet").addEventListener("click", async e => {
+  const it = e.target.closest(".item"); if (it){ select(it.dataset.id, true); return; }
+  const id = e.target.id;
+  if (id === "backBtn") select(null);
+  if (id === "goBtn") navOn ? stopNav() : startNav();
+  if (id === "linkBtn"){ const url = location.origin + location.pathname + "#" + selected.id;
+    try { await navigator.clipboard.writeText(url); toast("Ο σύνδεσμος αντιγράφηκε"); } catch(err){ toast(url); } }
+  if (id === "editBtn") openForm(selected);
+  if (id === "delBtn"){ if (e.target.dataset.sure){ places = places.filter(p => p.id !== selected.id); selected = null; save(); toast("Διαγράφηκε"); }
+    else { e.target.dataset.sure = 1; e.target.textContent = "Πατήστε ξανά για διαγραφή"; } }
+});
+$("#sheet").addEventListener("keydown", e => { const it = e.target.closest(".item"); if (it && e.key === "Enter") select(it.dataset.id, true); });
+
+/* --- διαχείριση --- */
+$("#fCat").innerHTML = Object.entries(CATS).map(([k,v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+function openForm(p){
+  editId = p ? p.id : null; $("#dlgTitle").textContent = p ? "Επεξεργασία σημείου" : "Νέο σημείο";
+  $("#fName").value = p?.name || ""; $("#fCat").value = p?.cat || "building"; $("#fWhere").value = p?.where || ""; $("#fDesc").value = p?.desc || "";
+  $("#dlg").showModal(); $("#fName").focus();
+}
+$("#cancelBtn").addEventListener("click", () => { $("#dlg").close(); pendingLatLng = null; });
+$("#form").addEventListener("submit", e => { e.preventDefault();
+  const data = {name: $("#fName").value.trim(), cat: $("#fCat").value, where: $("#fWhere").value.trim(), desc: $("#fDesc").value.trim()};
+  if (!data.name) return;
+  if (editId){ Object.assign(places.find(p => p.id === editId), data); }
+  else if (pendingLatLng){ const id = data.name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9α-ω]+/g,"-").replace(/^-|-$/g,"").slice(0,30) + "-" + Math.random().toString(36).slice(2,5);
+    places.push({id, ...data, lat: +pendingLatLng.lat.toFixed(6), lng: +pendingLatLng.lng.toFixed(6)}); selected = places[places.length-1]; }
+  pendingLatLng = null; $("#dlg").close(); save(); toast("Αποθηκεύτηκε");
+});
+if (isAdmin){
+  $("#adminBadge").hidden = false; $("#adminBar").hidden = false;
+  $("#addBtn").addEventListener("click", () => { adding = true; $("#hint").style.display = "block"; map.getContainer().style.cursor = "crosshair"; });
+  map.on("click", e => { if (!adding) return; adding = false; $("#hint").style.display = "none"; map.getContainer().style.cursor = ""; pendingLatLng = e.latlng; openForm(null); });
+  $("#centerBtn").addEventListener("click", () => { const c = map.getCenter(); ls.set(LSV, {center:[c.lat, c.lng], zoom: map.getZoom()});
+    toast(`Κέντρο: ${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} – βάλτε το και στο CONFIG`); });
+  $("#exportBtn").addEventListener("click", () => { const blob = new Blob([JSON.stringify(places, null, 2)], {type:"application/json"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "places.json"; a.click();
+    toast("Ανεβάστε το places.json δίπλα στο HTML"); });
+  $("#importFile").addEventListener("change", async e => { const f = e.target.files[0]; if (!f) return;
+    try { const d = JSON.parse(await f.text()); if (!Array.isArray(d)) throw 0; places = d; selected = null; save(); toast(`Φορτώθηκαν ${d.length} σημεία`); }
+    catch(err){ toast("Μη έγκυρο αρχείο"); } e.target.value = ""; });
+}
+load();
+}
+</script>
+</body>
+</html>

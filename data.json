@@ -1,8 +1,19 @@
 {
   "settings": {
     "name": "Χάρτης Πανεπιστημιούπολης",
-    "center": [40.6574, 22.803],
+    "center": [
+      40.6574,
+      22.803
+    ],
     "zoom": 17
   },
-  "places": []
+  "places": [
+    {
+      "id": "ergastirio-michatronikis-ch8",
+      "name": "Εργαστήριο Μηχατρονικής",
+      "cat": "lab",
+      "lat": 40.656376,
+      "lng": 22.8028
+    }
+  ]
 }

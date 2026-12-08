@@ -22,6 +22,14 @@
       "tags": "lab,",
       "lat": 40.656551,
       "lng": 22.803025
+    },
+    {
+      "id": "ergastirio-i-y-47-mut",
+      "name": "Εργαστήριο Η/Υ 47",
+      "cat": "building",
+      "tags": "Lab, Computers",
+      "lat": 40.655463,
+      "lng": 22.803385
     }
   ]
 }

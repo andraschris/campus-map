@@ -82,6 +82,14 @@
       "name": "Εστιατόριο προσωπικού",
       "cat": "food",
       "accessible": true
+    },
+    {
+      "id": "grafeio-k-tsagkari-proedroy--wu0",
+      "lat": 40.656486,
+      "lng": 22.802751,
+      "name": "Γραφείο κ. Τσαγκάρη (Προέδρου ΜΠΔ)",
+      "cat": "office",
+      "tags": "Καθηγητές"
     }
   ]
 }

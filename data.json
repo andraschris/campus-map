@@ -114,6 +114,16 @@
       "tags": "Υπολογιστές, τεχνικά προβλήματα, ιδρυματικοί λογαριασμοί",
       "accessible": true,
       "photo": "photos/kentro-diktyoy-jev-tjsz.jpg"
+    },
+    {
+      "id": "amfitheatro-alexandros-bpw",
+      "lat": 40.657942,
+      "lng": 22.803159,
+      "name": "Αμφιθέατρο Αλέξανδρος",
+      "cat": "hall",
+      "tags": "Events",
+      "accessible": true,
+      "name_en": "Alexander Amphitheatre"
     }
   ]
 }

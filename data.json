@@ -42,7 +42,10 @@
       "where": "Κτίριο Δαίδαλος, 1ος όροφος",
       "accessible": true,
       "lift": true,
-      "photo": "photos/ergastirio-i-y-47-mut-5emg.jpg"
+      "photo": "photos/ergastirio-i-y-47-mut-5emg.jpg",
+      "photos": [
+        "photos/ergastirio-i-y-47-mut-eir0.jpg"
+      ]
     },
     {
       "id": "aithoysa-43-th9",

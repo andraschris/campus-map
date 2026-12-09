@@ -110,7 +110,10 @@
       "name": "Εστιατόριο προσωπικού",
       "cat": "food",
       "accessible": true,
-      "photo": "photos/estiatorio-prosopikoy-bn2-nw4r.jpg"
+      "photo": "photos/estiatorio-prosopikoy-bn2-nw4r.jpg",
+      "photos": [
+        "photos/estiatorio-prosopikoy-bn2-dslq.jpg"
+      ]
     },
     {
       "id": "grafeio-k-tsagkari-proedroy--wu0",

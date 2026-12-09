@@ -30,7 +30,10 @@
       "accessible": true,
       "name_en": "Steam Laboratory",
       "photo": "photos/ergastirio-steam-n4w-cfiu.jpg",
-      "where": "Κτίριο Αρχιμήδης, 1ος όροφος"
+      "where": "Κτίριο Αρχιμήδης, 1ος όροφος",
+      "photos": [
+        "photos/ergastirio-steam-n4w-hqm8.jpg"
+      ]
     },
     {
       "id": "ergastirio-i-y-47-mut",

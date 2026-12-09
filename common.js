@@ -45,7 +45,8 @@ window.CM = (() => {
       routes: "🧭 Διαδρομές άλλων χρηστών", routesNone: "Δεν υπάρχουν ακόμη εγκεκριμένες διαδρομές για αυτό το σημείο.", routesLoading: "Φόρτωση διαδρομών…",
       startAway: "Η αφετηρία απέχει {d} από εσάς", routeLen: "{d} · περίπου {m}′", followRoute: "Ακολούθησε αυτή τη διαδρομή",
       backCard: "← Πίσω στο σημείο", sortedNear: "Πρώτα οι διαδρομές με αφετηρία πιο κοντά σας", sortedNew: "Πρώτα οι πιο πρόσφατες (η θέση σας δεν είναι διαθέσιμη)",
-      routesFail: "Οι διαδρομές δεν φορτώθηκαν. Ελέγξτε τη σύνδεση.", pointsN: "σημεία"
+      routesFail: "Οι διαδρομές δεν φορτώθηκαν. Ελέγξτε τη σύνδεση.", pointsN: "σημεία",
+      photos: "Φωτογραφίες", files: "📎 Σχετικά αρχεία", openYt: "Άνοιγμα στο YouTube", pdf: "PDF", link: "Σύνδεσμος", playVideo: "Αναπαραγωγή βίντεο", photoN: "Φωτογραφία {n} από {t}"
     },
     en: {
       search: "Search: building, lab, room…", near: "Near me", all: "All", loading: "Loading places…",
@@ -79,7 +80,8 @@ window.CM = (() => {
       routes: "🧭 Routes by other users", routesNone: "No approved routes for this place yet.", routesLoading: "Loading routes…",
       startAway: "Start is {d} from you", routeLen: "{d} · about {m}′", followRoute: "Follow this route",
       backCard: "← Back to place", sortedNear: "Routes starting nearest to you first", sortedNew: "Newest first (your location is not available)",
-      routesFail: "Routes could not be loaded. Check your connection.", pointsN: "points"
+      routesFail: "Routes could not be loaded. Check your connection.", pointsN: "points",
+      photos: "Photos", files: "📎 Related files", openYt: "Open in YouTube", pdf: "PDF", link: "Link", playVideo: "Play video", photoN: "Photo {n} of {t}"
     }
   };
   const t = k => T[LANG][k] ?? T.el[k] ?? k;
@@ -102,6 +104,7 @@ window.CM = (() => {
     library:  { label: "Βιβλιοθήκη", en: "Library", c: "#a0522d", i: "Β" },
     food:     { label: "Εστίαση", en: "Food & drink", c: "#c27c0e", i: "Φ" },
     entrance: { label: "Είσοδος / Στάση", en: "Entrance / Bus stop", c: "#2e7d32", i: "↧" },
+    wc:       { label: "WC", en: "Toilets (WC)", c: "#00838f", i: "WC" },
     parking:  { label: "Στάθμευση", en: "Parking", c: "#5b6b78", i: "P" },
     other:    { label: "Άλλο", en: "Other", c: "#37474f", i: "•" }
   };
@@ -230,7 +233,7 @@ window.CM = (() => {
   const icon = (p, sel, z = 18) => { const c = CATS[p.cat] || CATS.other, s = pinSize(z) + (sel ? 6 : 0);
     const top = -(s / 2 + s * 0.71);
     return L.divIcon({ className: "pinicon", iconSize: [0, 0], iconAnchor: [0, 0],
-      html: `<div class="pin${sel ? " sel" : ""}" style="background:${c.c};width:${s}px;height:${s}px;left:${-s / 2}px;top:${top}px"><i style="font-size:${Math.round(s * .42)}px">${c.i}</i></div><div class="tip"></div>` }); };
+      html: `<div class="pin${sel ? " sel" : ""}" style="background:${c.c};width:${s}px;height:${s}px;left:${-s / 2}px;top:${top}px"><i style="font-size:${Math.round(s * (c.i.length > 1 ? .3 : .42))}px">${c.i}</i></div><div class="tip"></div>` }); };
   const tipOffset = (z, sel) => [0, -Math.round((pinSize(z) + (sel ? 6 : 0)) * 1.25)];
   const meIcon = () => L.divIcon({ className: "", html: '<div class="mewrap"><div class="cone"></div><div class="me"></div></div>', iconSize: [60, 60], iconAnchor: [30, 30] });
 

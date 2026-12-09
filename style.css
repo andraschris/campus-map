@@ -150,3 +150,31 @@ html.base-dark .leaflet-tooltip.lbl{background:#fff;color:#14202b}
 .item .follow{flex-basis:100%;margin-top:8px}
 html.a-contrast .item.route.on{background:#fff;outline:3px solid #000}
 [hidden]{display:none!important}
+
+/* γκαλερί, συνημμένα, μεγέθυνση φωτογραφίας */
+.galimg{display:block;width:100%;border:0;padding:0;background:none;cursor:zoom-in;border-radius:12px;overflow:hidden}
+.galimg img{display:block;width:100%}
+.photo .galimg img{max-height:46vh;object-fit:cover;border-radius:12px;background:var(--soft)}
+.gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:8px 0 4px;padding-bottom:4px}
+.gal .galimg,.gal img{flex:none;width:42%;min-width:120px;scroll-snap-align:start}
+.gal img{height:96px;object-fit:cover;border-radius:10px;background:var(--soft)}
+.gal .galimg img{width:100%}
+.filesec{margin:14px 0 4px}
+.phl{font-weight:800;font-size:14px;color:var(--mute);margin-bottom:8px}
+.filelink{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;text-decoration:none;color:var(--ink);min-height:56px}
+.filelink .fi{font-size:24px}
+.filelink b{display:block;line-height:1.25}.filelink small{color:var(--mute)}
+.yt{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:8px}
+.ytlite{position:relative;display:block;width:100%;border:0;padding:0;background:#000;cursor:pointer;aspect-ratio:16/9}
+.ytlite img{width:100%;height:100%;object-fit:cover;opacity:.85}
+.ytlite .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:46px;border-radius:12px;background:#e62117;color:#fff;font-size:22px;display:grid;place-items:center}
+.ytframe{position:relative;aspect-ratio:16/9;background:#000}
+.ytframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ytcap{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;font-size:15px}
+.ytcap a{flex:none;font-size:14px;color:#1565c0}
+.files{display:grid;gap:4px;margin:8px 0}.files a{color:#1565c0}
+dialog.lightbox{width:min(96vw,1100px);max-height:96vh;padding:8px;background:#111}
+dialog.lightbox img{display:block;max-width:100%;max-height:calc(96vh - 80px);margin:auto;object-fit:contain}
+.lbbar{display:flex;gap:8px;align-items:center;justify-content:center;padding-top:8px;color:#fff;font-weight:700}
+.lbbar .btn{min-width:48px}
+html.a-contrast .filelink,html.a-contrast .yt{border:2px solid #000}

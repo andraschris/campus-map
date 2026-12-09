@@ -58,6 +58,11 @@
   </form>
 </dialog>
 
+<dialog id="imgDlg" class="lightbox" aria-label="Photo">
+  <img id="imgBig" alt="">
+  <div class="lbbar"><button class="btn" id="imgPrev" aria-label="‹">‹</button><span id="imgCount"></span><button class="btn" id="imgNext" aria-label="›">›</button><button class="btn dark" id="imgClose" data-i18n="close">Κλείσιμο</button></div>
+</dialog>
+
 <dialog id="qrDlg" aria-labelledby="qrTitle">
   <div class="qrbox"><h2 id="qrTitle"></h2><div id="qrSvg"></div><p class="small-note" data-i18n="qrHint"></p><div class="url" id="qrUrl"></div></div>
   <div class="btns">
@@ -152,8 +157,35 @@ function readText(p) {
     p.accessible && t("accEntrance"), p.lift && t("accLift"), p.wc && t("accWc"), f(p, "acc_note"), f(p, "desc")].filter(Boolean);
   return parts.map(x => String(x).trim().replace(/[.·;:!]+$/, "")).join(". ") + ".";
 }
+/* φωτογραφίες: κύρια + επιπλέον, με μεγέθυνση */
+const allPhotos = p => [p.photo, ...(p.photos || [])].filter(Boolean);
+function galleryBlock(p) {
+  const ph = allPhotos(p); if (ph.length < 2) return "";
+  return `<div class="gal" aria-label="${t("photos")}">${ph.map((x, i) => `<button class="galimg" data-img="${i}" aria-label="${tf("photoN", { n: i + 1, t: ph.length })}"><img src="${esc(x)}" alt="" loading="lazy"></button>`).join("")}</div>`;
+}
+/* συνημμένα: PDF, YouTube (φορτώνει μόνο όταν πατηθεί), σύνδεσμοι */
+function filesBlock(p) {
+  const fs = (p.files || []).filter(a => a && a.url); if (!fs.length) return "";
+  return `<div class="filesec"><div class="phl">${t("files")}</div>${fs.map((a, i) => {
+    const title = esc(f(a, "title"));
+    if (a.type === "youtube" && a.yt) return `<div class="yt" id="yt${i}"><button class="ytlite" data-yt="${esc(a.yt)}" data-i="${i}" aria-label="${t("playVideo")}: ${title}">
+        <img src="https://i.ytimg.com/vi/${esc(a.yt)}/hqdefault.jpg" alt="" loading="lazy"><span class="play" aria-hidden="true">▶</span></button>
+        <div class="ytcap"><b>${title}</b><a href="${esc(a.url)}" target="_blank" rel="noopener">${t("openYt")} ↗</a></div></div>`;
+    const ico = a.type === "pdf" ? "📄" : "🔗", kind = a.type === "pdf" ? t("pdf") : t("link");
+    return `<a class="filelink" href="${esc(a.url)}" target="_blank" rel="noopener"><span class="fi" aria-hidden="true">${ico}</span><span><b>${title}</b><small>${kind}</small></span></a>`;
+  }).join("")}</div>`;
+}
+let lb = { list: [], i: 0 };
+function openImg(list, i) { lb = { list, i }; showImg(); $("#imgDlg").showModal(); }
+function showImg() { $("#imgBig").src = lb.list[lb.i]; $("#imgCount").textContent = tf("photoN", { n: lb.i + 1, t: lb.list.length });
+  $("#imgPrev").disabled = lb.list.length < 2; $("#imgNext").disabled = lb.list.length < 2; }
+$("#imgPrev").addEventListener("click", () => { lb.i = (lb.i - 1 + lb.list.length) % lb.list.length; showImg(); });
+$("#imgNext").addEventListener("click", () => { lb.i = (lb.i + 1) % lb.list.length; showImg(); });
+$("#imgClose").addEventListener("click", () => $("#imgDlg").close());
+$("#imgDlg").addEventListener("keydown", e => { if (e.key === "ArrowLeft") $("#imgPrev").click(); if (e.key === "ArrowRight") $("#imgNext").click(); });
+
 function photoBlock(p, here) {
-  return p.photo ? `<figure class="photo"><figcaption>${t(here ? "photoHere" : "photoTitle")}</figcaption><a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="${esc(f(p, "name"))}" loading="lazy"></a></figure>` : "";
+  return p.photo ? `<figure class="photo"><figcaption>${t(here ? "photoHere" : "photoTitle")}</figcaption><button class="galimg main" data-img="0" aria-label="${esc(f(p, "name"))}"><img src="${esc(p.photo)}" alt="${esc(f(p, "name"))}" loading="lazy"></button></figure>${galleryBlock(p)}` : "";
 }
 
 function renderCard() {
@@ -180,7 +212,7 @@ function renderCard() {
       ${api ? `<button class="btn wide" id="routesBtn">${t("routes")}</button>` : ""}
       ${api && !rec ? `<button class="btn wide" id="recBtn">${t("recStart")}</button>` : ""}
       ${api && drafts().some(d => d.place_id === p.id) ? `<button class="btn wide" id="draftBtn">${t("recDraft")}</button>` : ""}
-    </div>${close ? "" : photoBlock(p)}</div>`;
+    </div>${close ? "" : photoBlock(p)}${filesBlock(p)}</div>`;
   lastCard = Date.now();
 }
 
@@ -468,6 +500,12 @@ $("#sheet").addEventListener("click", async e => {
     renderCard(); $("#readBtn")?.focus();
   }
   if (id === "qrBtn") openQr(selected);
+  const gi = e.target.closest("[data-img]"); if (gi && selected) { openImg(allPhotos(selected), +gi.dataset.img); return; }
+  const yb = e.target.closest("[data-yt]");
+  if (yb) { const box = yb.parentElement;
+    box.innerHTML = `<div class="ytframe"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(yb.dataset.yt)}?autoplay=1&rel=0&playsinline=1" title="YouTube"
+      allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>` + box.querySelector(".ytcap").outerHTML;
+    return; }
   if (id === "recBtn") recStart();
   if (id === "recStop") openRecDlg();
   if (id === "recCancel") recEnd();

@@ -18,6 +18,18 @@ label.en{color:#1a5d8f;font-weight:700}
 label.en::before{content:"EN · ";font-weight:800}
 .accset{border:1px solid var(--line);border-radius:12px;padding:6px 12px 12px;margin:14px 0 4px}
 .accset legend{font-weight:800;padding:0 4px}
+.phs{display:grid;gap:12px}
+.phslot{border-bottom:1px solid var(--line);padding-bottom:10px}
+.phslot:last-of-type{border-bottom:0}
+.phl{font-weight:800;font-size:14px;margin:4px 0 6px}
+.phslot img{width:100%;max-height:200px;object-fit:cover;border-radius:10px;background:var(--soft);display:block}
+.phempty{height:64px;border:2px dashed var(--line);border-radius:10px;display:grid;place-items:center;color:var(--mute);font-size:14px}
+.phslot .btns{margin-top:8px}
+.att{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;display:grid;gap:8px}
+.att .row{display:flex;gap:8px;align-items:center}
+.att .row select{flex:1}
+.att .row .btn{flex:none;min-height:42px}
+.att .fname{flex:1;font-size:14px;color:var(--mute);overflow-wrap:anywhere}
 @media(min-width:820px){.sheet,.sheet.small,.sheet.big{top:calc(var(--st) + 168px)}.leaflet-top{top:var(--st)}}
 .tools{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
 .tools .iconbtn{height:42px;font-size:14px}
@@ -90,9 +102,18 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
       <label for="fAccNoteEn" class="en">Accessibility notes (English)</label><input id="fAccNoteEn" placeholder="e.g. The ramp is at the back of the building" maxlength="200">
     </fieldset>
 
-    <label>Φωτογραφία: τι βλέπει ο χρήστης όταν φτάσει</label>
-    <div class="ph" id="phBox"></div>
-    <input type="file" id="fPhoto" accept="image/*" hidden>
+    <fieldset class="accset"><legend>📷 Φωτογραφίες (έως 3)</legend>
+      <div class="phs" id="phBox"></div>
+    </fieldset>
+    <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="fGal" accept="image/*" hidden>
+
+    <fieldset class="accset"><legend>📎 Συνημμένα (έως 4)</legend>
+      <div id="attBox"></div>
+      <button class="btn wide" type="button" id="attAdd">+ Προσθήκη συνημμένου</button>
+      <p class="small-note">PDF έως 10 MB, βίντεο YouTube ή οποιοσδήποτε σύνδεσμος. Κάθε συνημμένο χρειάζεται τίτλο.</p>
+    </fieldset>
+    <input type="file" id="fPdf" accept="application/pdf,.pdf" hidden>
     <div class="btns"><button class="btn" type="button" id="cancelBtn">Άκυρο</button><button class="btn dark" type="submit">Αποθήκευση</button></div>
   </form>
 </dialog>
@@ -134,7 +155,7 @@ const KEY = "campusmap.admin.v1";
 const EN = ["name", "where", "hours", "desc"];
 
 let gh = ls.get(KEY), sha = null, data = null, map = null, layer = null, selected = null, editId = null, pending = null, adding = false;
-let photo = { blob: null, remove: false };          // αλλαγή φωτογραφίας στη φόρμα
+let phs = [], atts = [];                              // φωτογραφίες (3 θέσεις) και συνημμένα της φόρμας
 const localPhotos = {};                               // προεπισκόπηση μέχρι να δημοσιευτεί η φωτογραφία
 const photoSrc = path => localPhotos[path] || path;
 
@@ -171,7 +192,7 @@ async function saveData(msg, retry) {
   throw new Error("Η αποθήκευση απέτυχε (" + r.status + ")");
 }
 async function uploadPhoto(path, blob, msg) {
-  setStatus("Ανέβασμα φωτογραφίας…");
+  setStatus(path.endsWith(".pdf") ? "Ανέβασμα PDF…" : "Ανέβασμα φωτογραφίας…");
   const content = bytesB64(new Uint8Array(await blob.arrayBuffer()));
   const r = await api(path, { method: "PUT", body: JSON.stringify({ message: msg, branch: gh.branch, content }), headers: { "Content-Type": "application/json" } });
   if (!r.ok) throw new Error("Η φωτογραφία δεν ανέβηκε (" + r.status + ")");
@@ -223,6 +244,8 @@ function render() {
       ${p.accessible || p.lift || p.wc ? `<div class="meta">${[p.accessible && "♿ Προσβάσιμη είσοδος", p.lift && "🛗 Ανελκυστήρας", p.wc && "🚻 WC ΑμεΑ"].filter(Boolean).join(" · ")}</div>` : ""}
       ${p.acc_note ? `<div class="meta">${esc(p.acc_note)}</div>` : ""}${p.desc ? `<p>${esc(p.desc)}</p>` : ""}${p.desc_en ? `<p class="meta">EN: ${esc(p.desc_en)}</p>` : ""}
       ${p.photo ? `<figure class="photo"><img src="${esc(photoSrc(p.photo))}" alt=""></figure>` : ""}
+      ${(p.photos || []).length ? `<div class="gal">${p.photos.map(x => `<img src="${esc(photoSrc(x))}" alt="">`).join("")}</div>` : ""}
+      ${(p.files || []).length ? `<div class="files">${p.files.map(a => `<a href="${esc(a.url)}" target="_blank" rel="noopener">${a.type === "pdf" ? "📄" : a.type === "youtube" ? "▶" : "🔗"} ${esc(a.title)}</a>`).join("")}</div>` : ""}
       ${missing.length ? `<p class="small-note">Λείπει: ${missing.join(", ")}</p>` : ""}
       <div class="btns"><button class="btn dark" id="editBtn">Επεξεργασία</button><button class="btn red" id="delBtn">Διαγραφή</button>
       <button class="btn wide" id="hereBtn">Μεταφορά στη θέση μου (GPS)</button>
@@ -231,7 +254,7 @@ function render() {
   } else {
     const v = visible();
     $("#sheet").innerHTML = `<div class="count">${data.places.length} σημεία</div>` + (v.length ? v.map(p => { const c = CATS[p.cat];
-      return `<div class="item" data-id="${esc(p.id)}" tabindex="0" role="button"><div class="dot" style="background:${c.c}">${c.i}</div><div><b>${esc(p.name)}</b><span>${esc(p.where || c.label)}${p.photo ? " · 📷" : ""}${p.name_en ? " · EN" : ""}</span></div></div>`; }).join("")
+      return `<div class="item" data-id="${esc(p.id)}" tabindex="0" role="button"><div class="dot" style="background:${c.c}">${c.i}</div><div><b>${esc(p.name)}</b><span>${esc(p.where || c.label)}${p.photo ? " · 📷" + (p.photos ? "+" + p.photos.length : "") : ""}${p.files ? " · 📎" + p.files.length : ""}${p.name_en ? " · EN" : ""}</span></div></div>`; }).join("")
       : `<p class="empty">${data.places.length ? "Κανένα αποτέλεσμα." : "Δεν υπάρχουν σημεία ακόμη. Σταθείτε στην είσοδο ενός κτιρίου και πατήστε «+ Στη θέση μου», ή πατήστε «+ Σημείο στον χάρτη»."}</p>`);
   }
 }
@@ -240,36 +263,81 @@ function select(id) { selected = data.places.find(p => p.id === id) || null; if 
 
 /* ---------- φόρμα σημείου ---------- */
 $("#fCat").innerHTML = Object.entries(CATS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
-let previewUrl = null;
-function drawPhotoBox(current) {
-  const src = photo.blob ? previewUrl : (!photo.remove && current) ? photoSrc(current) : null;
-  $("#phBox").innerHTML = (src ? `<img src="${esc(src)}" alt="Προεπισκόπηση">` : "") +
-    `<div class="btns"><button class="btn${src ? "" : " wide"}" type="button" id="phPick">${src ? "Αλλαγή" : "📷 Λήψη ή επιλογή φωτογραφίας"}</button>${src ? `<button class="btn red" type="button" id="phDel">Αφαίρεση</button>` : ""}</div>` +
-    `<div class="small-note" style="margin:0">Βγάλτε τη φωτογραφία από εκεί που θα στέκεται ο επισκέπτης, κοιτώντας την είσοδο.</div>`;
+/* --- φωτογραφίες: κύρια + 2 επιπλέον, από κάμερα ή συλλογή --- */
+const SLOTS = ["Κύρια – τι βλέπει ο χρήστης όταν φτάσει", "Επιπλέον 1", "Επιπλέον 2"];
+let slotPick = 0;
+const slotSrc = s => s.blob ? s.url : (!s.remove && s.cur) ? photoSrc(s.cur) : null;
+function drawPhotoBox() {
+  $("#phBox").innerHTML = phs.map((s, i) => { const src = slotSrc(s);
+    return `<div class="phslot"><div class="phl">${SLOTS[i]}</div>
+      ${src ? `<img src="${esc(src)}" alt="Φωτογραφία ${i + 1}">` : `<div class="phempty">Χωρίς φωτογραφία</div>`}
+      <div class="btns"><button class="btn" type="button" data-cam="${i}">📷 Κάμερα</button><button class="btn" type="button" data-gal="${i}">🖼 Συλλογή</button>
+      ${src ? `<button class="btn red wide" type="button" data-del="${i}">Αφαίρεση</button>` : ""}</div></div>`; }).join("") +
+    `<div class="small-note" style="margin:0">Την κύρια βγάλτε την από εκεί που θα στέκεται ο επισκέπτης, κοιτώντας την είσοδο.</div>`;
 }
+$("#phBox").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.cam) { slotPick = +b.dataset.cam; $("#fCam").click(); }
+  if (b.dataset.gal) { slotPick = +b.dataset.gal; $("#fGal").click(); }
+  if (b.dataset.del) { const s = phs[+b.dataset.del]; if (s.url) URL.revokeObjectURL(s.url); Object.assign(s, { blob: null, url: null, remove: true }); drawPhotoBox(); }
+});
+async function onPhoto(e) {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  try {
+    const s = phs[slotPick], blob = await shrink(file);
+    if (s.url) URL.revokeObjectURL(s.url);
+    Object.assign(s, { blob, url: URL.createObjectURL(blob), remove: false }); drawPhotoBox();
+  } catch (err) { toast("Η φωτογραφία δεν διαβάστηκε. Δοκιμάστε JPEG ή PNG.", 4000); }
+}
+$("#fCam").addEventListener("change", onPhoto);
+$("#fGal").addEventListener("change", onPhoto);
+
+/* --- συνημμένα: PDF, YouTube, σύνδεσμος --- */
+const ytId = u => { const m = String(u || "").match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/|v\/))([\w-]{11})/); return m ? m[1] : null; };
+let attPick = 0;
+function drawAtts() {
+  $("#attBox").innerHTML = atts.map((a, i) => `<div class="att" data-i="${i}">
+    <div class="row"><select data-k="type" aria-label="Είδος συνημμένου">
+      <option value="pdf"${a.type === "pdf" ? " selected" : ""}>📄 Αρχείο PDF</option>
+      <option value="youtube"${a.type === "youtube" ? " selected" : ""}>▶ Βίντεο YouTube</option>
+      <option value="link"${a.type === "link" ? " selected" : ""}>🔗 Σύνδεσμος</option></select>
+      <button class="btn red" type="button" data-rm="${i}" aria-label="Αφαίρεση συνημμένου">✕</button></div>
+    <input data-k="title" placeholder="Τίτλος *" maxlength="90" value="${esc(a.title || "")}">
+    <input data-k="title_en" placeholder="EN · Title (English)" maxlength="90" value="${esc(a.title_en || "")}">
+    ${a.type === "pdf" ? `<div class="row"><span class="fname">${a.file ? "📄 " + esc(a.file.name) + " (" + (a.file.size / 1048576).toFixed(1) + " MB)" : a.cur ? "📄 " + esc(a.cur.split("/").pop()) : "Δεν επιλέχθηκε αρχείο"}</span>
+        <button class="btn" type="button" data-pdf="${i}">${a.file || a.cur ? "Αλλαγή" : "Επιλογή PDF"}</button></div>`
+      : `<input data-k="url" type="url" inputmode="url" placeholder="${a.type === "youtube" ? "https://youtu.be/…" : "https://…"}" value="${esc(a.url || "")}">`}
+  </div>`).join("");
+  $("#attAdd").disabled = atts.length >= 4;
+  $("#attAdd").textContent = atts.length >= 4 ? "Έως 4 συνημμένα" : "+ Προσθήκη συνημμένου";
+}
+$("#attAdd").addEventListener("click", () => { if (atts.length < 4) { atts.push({ type: "pdf" }); drawAtts(); } });
+$("#attBox").addEventListener("input", e => { const row = e.target.closest(".att"); const k = e.target.dataset.k; if (!row || !k || k === "type") return; atts[+row.dataset.i][k] = e.target.value; });
+$("#attBox").addEventListener("change", e => { const row = e.target.closest(".att"); if (row && e.target.dataset.k === "type") { const a = atts[+row.dataset.i]; a.type = e.target.value; if (a.type !== "pdf") a.file = null; drawAtts(); } });
+$("#attBox").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.rm) { atts.splice(+b.dataset.rm, 1); drawAtts(); }
+  if (b.dataset.pdf) { attPick = +b.dataset.pdf; $("#fPdf").click(); }
+});
+$("#fPdf").addEventListener("change", e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  if (file.size > 10 * 1048576) return toast("Το PDF είναι μεγαλύτερο από 10 MB", 4000);
+  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast("Επιλέξτε αρχείο PDF", 3000);
+  atts[attPick].file = file; if (!atts[attPick].title) atts[attPick].title = file.name.replace(/\.pdf$/i, "");
+  drawAtts();
+});
+
 function openForm(p) {
-  editId = p ? p.id : null; photo = { blob: null, remove: false };
+  editId = p ? p.id : null;
+  phs = [p?.photo || null, ...(p?.photos || [])].slice(0, 3).concat([null, null, null]).slice(0, 3).map(cur => ({ cur, blob: null, url: null, remove: false }));
+  atts = (p?.files || []).map(a => ({ ...a, cur: a.type === "pdf" ? a.url : null }));
   $("#dlgTitle").textContent = p ? "Επεξεργασία σημείου" : "Νέο σημείο";
   $("#fName").value = p?.name || ""; $("#fCat").value = p?.cat || "building"; $("#fWhere").value = p?.where || "";
   $("#fHours").value = p?.hours || ""; $("#fDesc").value = p?.desc || ""; $("#fTags").value = p?.tags || ""; $("#fAcc").checked = !!p?.accessible;
   $("#fNameEn").value = p?.name_en || ""; $("#fWhereEn").value = p?.where_en || ""; $("#fHoursEn").value = p?.hours_en || ""; $("#fDescEn").value = p?.desc_en || "";
   $("#fLift").checked = !!p?.lift; $("#fWc").checked = !!p?.wc; $("#fAccNote").value = p?.acc_note || ""; $("#fAccNoteEn").value = p?.acc_note_en || "";
-  drawPhotoBox(p?.photo); $("#dlg").showModal();
+  drawPhotoBox(); drawAtts(); $("#dlg").showModal();
 }
-$("#phBox").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return;
-  const cur = editId ? data.places.find(x => x.id === editId)?.photo : null;
-  if (b.id === "phPick") $("#fPhoto").click();
-  if (b.id === "phDel") { photo = { blob: null, remove: true }; drawPhotoBox(cur); }
-});
-$("#fPhoto").addEventListener("change", async e => {
-  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
-  try {
-    photo.blob = await shrink(file); photo.remove = false;
-    if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = URL.createObjectURL(photo.blob);
-    drawPhotoBox(null);
-  } catch (err) { toast("Η φωτογραφία δεν διαβάστηκε. Δοκιμάστε JPEG ή PNG.", 4000); }
-});
 $("#cancelBtn").addEventListener("click", () => { $("#dlg").close(); pending = null; });
 $("#form").addEventListener("submit", e => {
   e.preventDefault();
@@ -278,20 +346,47 @@ $("#form").addEventListener("submit", e => {
     accessible: $("#fAcc").checked, lift: $("#fLift").checked, wc: $("#fWc").checked, acc_note: v("#fAccNote"), acc_note_en: v("#fAccNoteEn"),
     name_en: v("#fNameEn"), where_en: v("#fWhereEn"), hours_en: v("#fHoursEn"), desc_en: v("#fDescEn") };
   if (!fields.name) return;
+  /* έλεγχος συνημμένων πριν από οτιδήποτε άλλο */
+  for (const [i, a] of atts.entries()) {
+    const n = `Συνημμένο ${i + 1}: `;
+    if (!(a.title || "").trim()) return toast(n + "λείπει ο τίτλος", 4000);
+    if (a.type === "pdf" && !a.file && !a.cur) return toast(n + "επιλέξτε αρχείο PDF", 4000);
+    if (a.type === "youtube" && !ytId(a.url)) return toast(n + "ο σύνδεσμος YouTube δεν αναγνωρίζεται", 4000);
+    if (a.type === "link" && !/^https?:\/\/\S+\.\S+/i.test((a.url || "").trim())) return toast(n + "ο σύνδεσμος πρέπει να ξεκινά με https://", 4000);
+  }
   let p;
   if (editId) p = data.places.find(x => x.id === editId);
   else if (pending) { p = { id: newId(fields.name), lat: +pending.lat.toFixed(6), lng: +pending.lng.toFixed(6) }; data.places.push(p); }
   else return;
   for (const [k, val] of Object.entries(fields)) { if (val) p[k] = val; else delete p[k]; }
   const msg = (editId ? "Επεξεργασία: " : "Νέο σημείο: ") + p.name;
-  const old = p.photo;
-  if (photo.blob) {
-    const path = `photos/${p.id}-${Math.random().toString(36).slice(2, 6)}.jpg`, blob = photo.blob;
-    localPhotos[path] = previewUrl; previewUrl = null; p.photo = path;
-    queue(() => uploadPhoto(path, blob, "Φωτογραφία: " + p.name));
-  } else if (photo.remove) delete p.photo;
+  const rnd = () => Math.random().toString(36).slice(2, 6);
+  const oldFiles = [p.photo, ...(p.photos || []), ...(p.files || []).filter(a => a.type === "pdf").map(a => a.url)].filter(Boolean);
+
+  /* φωτογραφίες */
+  const newPh = phs.map((s, i) => {
+    if (s.blob) { const path = `photos/${p.id}-${rnd()}.jpg`, blob = s.blob; localPhotos[path] = s.url;
+      queue(() => uploadPhoto(path, blob, `Φωτογραφία ${i + 1}: ` + p.name)); return path; }
+    return s.remove ? null : s.cur;
+  });
+  if (newPh[0]) p.photo = newPh[0]; else delete p.photo;
+  const extra = newPh.slice(1).filter(Boolean); if (extra.length) p.photos = extra; else delete p.photos;
+
+  /* συνημμένα */
+  const files = atts.map(a => {
+    const o = { type: a.type, title: a.title.trim() }; if ((a.title_en || "").trim()) o.title_en = a.title_en.trim();
+    if (a.type === "pdf") {
+      if (a.file) { const path = `files/${p.id}-${rnd()}.pdf`, file = a.file; o.url = path; queue(() => uploadPhoto(path, file, "PDF: " + o.title)); }
+      else o.url = a.cur;
+    } else if (a.type === "youtube") { o.yt = ytId(a.url); o.url = "https://www.youtube.com/watch?v=" + o.yt; }
+    else o.url = a.url.trim();
+    return o;
+  });
+  if (files.length) p.files = files; else delete p.files;
+
   push(msg);
-  if (old && old !== p.photo) queue(() => deleteFile(old, "Αφαίρεση παλιάς φωτογραφίας: " + p.name));
+  const keep = new Set([p.photo, ...(p.photos || []), ...(p.files || []).filter(a => a.type === "pdf").map(a => a.url)]);
+  for (const f of oldFiles) if (!keep.has(f)) queue(() => deleteFile(f, "Αφαίρεση αρχείου: " + p.name));
   selected = p; pending = null; $("#dlg").close(); refresh();
 });
 
@@ -355,7 +450,8 @@ $("#sheet").addEventListener("click", e => {
   if (b.id === "delBtn") {
     if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Σίγουρα; Πατήστε ξανά"; return; }
     const p = selected; data.places = data.places.filter(x => x.id !== p.id); selected = null;
-    push("Διαγραφή: " + p.name); if (p.photo) queue(() => deleteFile(p.photo, "Διαγραφή φωτογραφίας: " + p.name));
+    push("Διαγραφή: " + p.name);
+    for (const f of [p.photo, ...(p.photos || []), ...(p.files || []).filter(a => a.type === "pdf").map(a => a.url)].filter(Boolean)) queue(() => deleteFile(f, "Διαγραφή αρχείου: " + p.name));
     refresh(); toast("Διαγράφηκε το «" + p.name + "»");
   }
 });

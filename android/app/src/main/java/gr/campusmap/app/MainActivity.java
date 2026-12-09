@@ -43,6 +43,8 @@ public class MainActivity extends Activity {
     static final int REQ_LOCATION = 1;
 
     private WebView web;
+    private View fullView;                                   // βίντεο σε πλήρη οθόνη
+    private WebChromeClient.CustomViewCallback fullCallback;
     private GeolocationPermissions.Callback geoCallback;
     private String geoOrigin;
     private TextToSpeech tts;
@@ -74,6 +76,16 @@ public class MainActivity extends Activity {
                 geoOrigin = origin; geoCallback = callback;
                 requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
             }
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (fullView != null) { callback.onCustomViewHidden(); return; }
+                fullView = view; fullCallback = callback;
+                view.setBackgroundColor(Color.BLACK);
+                setContentView(view);
+                getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            }
+            @Override
+            public void onHideCustomView() { exitFullscreen(); }
         });
 
         web.setWebViewClient(new WebViewClient() {
@@ -103,7 +115,8 @@ public class MainActivity extends Activity {
 
     private boolean isOwnPage(Uri u) {
         return u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost())
-                && u.getPath() != null && u.getPath().startsWith("/campus-map");
+                && u.getPath() != null && u.getPath().startsWith("/campus-map")
+                && !u.getPath().toLowerCase(Locale.ROOT).endsWith(".pdf");   // τα PDF ανοίγουν στον προβολέα PDF του κινητού
     }
 
     private void openExternal(Uri u) {
@@ -155,8 +168,17 @@ public class MainActivity extends Activity {
         if (data != null && isOwnPage(data)) web.loadUrl(data.toString());
     }
 
+    private void exitFullscreen() {
+        if (fullView == null) return;
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        setContentView(web);
+        if (fullCallback != null) fullCallback.onCustomViewHidden();
+        fullView = null; fullCallback = null;
+    }
+
     @Override
     public void onBackPressed() {
+        if (fullView != null) { exitFullscreen(); return; }
         if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
     }

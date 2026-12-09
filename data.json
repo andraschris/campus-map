@@ -209,6 +209,17 @@
       "accessible": true,
       "name_en": "Secretariat of Industrial Engineering and Management",
       "photo": "photos/grammateia-michanikon-parago-h2s-6bju.jpg"
+    },
+    {
+      "id": "grafeio-erasmus-hx7",
+      "lat": 40.656931,
+      "lng": 22.802345,
+      "name": "Γραφείο Erasmus",
+      "cat": "building",
+      "where": "1ος όροφος",
+      "name_en": "Erasmus Office",
+      "where_en": "1st Floor",
+      "photo": "photos/grafeio-erasmus-hx7-wuwf.jpg"
     }
   ]
 }

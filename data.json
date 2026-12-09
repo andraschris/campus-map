@@ -220,6 +220,18 @@
       "name_en": "Erasmus Office",
       "where_en": "1st Floor",
       "photo": "photos/grafeio-erasmus-hx7-wuwf.jpg"
+    },
+    {
+      "id": "international-office-erasmus-lpv",
+      "lat": 40.656715,
+      "lng": 22.802494,
+      "name": "International Office Erasmus",
+      "cat": "office",
+      "where": "Ισόγειο",
+      "accessible": true,
+      "name_en": "International Office Erasmus",
+      "where_en": "Ground floor",
+      "photo": "photos/international-office-erasmus-lpv-fkfx.jpg"
     }
   ]
 }

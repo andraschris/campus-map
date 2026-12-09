@@ -208,7 +208,15 @@
       "where": "Ισόγειο",
       "accessible": true,
       "name_en": "Secretariat of Industrial Engineering and Management",
-      "photo": "photos/grammateia-michanikon-parago-h2s-6bju.jpg"
+      "photo": "photos/grammateia-michanikon-parago-h2s-6bju.jpg",
+      "files": [
+        {
+          "type": "pdf",
+          "title": "Παρουσίαση-τμήματος-ΜΠΔ",
+          "title_en": "Presentation of the MPD Department",
+          "url": "files/grammateia-michanikon-parago-h2s-zbud.pdf"
+        }
+      ]
     },
     {
       "id": "grafeio-erasmus-hx7",

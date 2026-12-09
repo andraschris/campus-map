@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=202612091308">
 </head>
 <body>
 <div id="map"></div>
@@ -75,7 +75,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="common.js"></script>
+<script src="common.js?v=202612091308"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
@@ -485,7 +485,7 @@ $("#nearBtn").addEventListener("click", () => {
   if (nearOn) { startWatch(); toast(t("sorted")); } else if (!needWatch()) stopAll();
   render();
 });
-const drawer = CM.sheetDrawer($("#sheetBox"));
+const drawer = CM.sheetDrawer ? CM.sheetDrawer($("#sheetBox")) : { closed: false, open() {}, close() {} };
 sheetDrag($("#sheetBox"), $("#grip"), () => { const s = $("#sheetBox");
   if (s.classList.contains("small")) s.classList.remove("small");
   else if (s.classList.contains("big")) s.classList.replace("big", "small");

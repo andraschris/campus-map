@@ -198,6 +198,17 @@
       "accessible": true,
       "name_en": "Student Restaurant",
       "photo": "photos/estiatorio-foititon-sy9-h778.jpg"
+    },
+    {
+      "id": "grammateia-michanikon-parago-h2s",
+      "lat": 40.656585,
+      "lng": 22.80287,
+      "name": "Γραμματεία Μηχανικών Παραγωγής & Διοίκησης",
+      "cat": "office",
+      "where": "Ισόγειο",
+      "accessible": true,
+      "name_en": "Secretariat of Industrial Engineering and Management",
+      "photo": "photos/grammateia-michanikon-parago-h2s-6bju.jpg"
     }
   ]
 }

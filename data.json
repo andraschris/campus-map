@@ -33,10 +33,13 @@
     {
       "id": "ergastirio-i-y-47-mut",
       "name": "Εργαστήριο Η/Υ 47",
-      "cat": "building",
+      "cat": "lab",
       "tags": "Lab, Computers",
       "lat": 40.655463,
-      "lng": 22.803385
+      "lng": 22.803385,
+      "where": "Κτίριο Δαίδαλος, 1ος όροφος",
+      "accessible": true,
+      "lift": true
     },
     {
       "id": "aithoysa-43-th9",

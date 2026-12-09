@@ -243,6 +243,18 @@
       "name_en": "WC 300",
       "where_en": "1st Floor",
       "photo": "photos/wc-300-vov-lsjc.jpg"
+    },
+    {
+      "id": "wc-47-ar2",
+      "lat": 40.655516,
+      "lng": 22.803356,
+      "name": "WC 47",
+      "cat": "wc",
+      "where": "1ος όροφος",
+      "lift": true,
+      "name_en": "WC 47",
+      "where_en": "Ground floor",
+      "photo": "photos/wc-47-ar2-tqze.jpg"
     }
   ]
 }

@@ -104,10 +104,11 @@
       "id": "amfitheatro-pliroforikis-or6",
       "lat": 40.65606,
       "lng": 22.803957,
-      "name": "Αμφιθέατρο Πληροφορικής",
+      "name": "Αμφιθέατρο Κτιρίου Ήρων",
       "cat": "hall",
       "accessible": true,
-      "photo": "photos/amfitheatro-pliroforikis-or6-pr1t.jpg"
+      "photo": "photos/amfitheatro-pliroforikis-or6-pr1t.jpg",
+      "where": "Κτίριο Ηρων, ισόγειο"
     },
     {
       "id": "kentro-diktyoy-jev",

@@ -50,7 +50,10 @@
       "name": "Αίθουσα 42",
       "cat": "hall",
       "lat": 40.655504,
-      "lng": 22.803214
+      "lng": 22.803214,
+      "where": "Κτίριο Δαίδαλος, 1ος όροφος",
+      "accessible": true,
+      "lift": true
     },
     {
       "id": "aithoysa-121-tpw",

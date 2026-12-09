@@ -183,6 +183,16 @@
       "accessible": true,
       "name_en": "Library",
       "photo": "photos/vivliothiki-3p1-n8tk.jpg"
+    },
+    {
+      "id": "estiatorio-foititon-sy9",
+      "lat": 40.657723,
+      "lng": 22.803025,
+      "name": "Εστιατόριο Φοιτητών",
+      "cat": "food",
+      "accessible": true,
+      "name_en": "Student Restaurant",
+      "photo": "photos/estiatorio-foititon-sy9-h778.jpg"
     }
   ]
 }

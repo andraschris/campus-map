@@ -172,6 +172,17 @@
       "accessible": true,
       "name_en": "Administration",
       "photo": "photos/dioikisi-prytaneia-cmf-l27m.jpg"
+    },
+    {
+      "id": "vivliothiki-3p1",
+      "lat": 40.657883,
+      "lng": 22.802524,
+      "name": "Βιβλιοθήκη",
+      "cat": "library",
+      "where": "Ισόγειο",
+      "accessible": true,
+      "name_en": "Library",
+      "photo": "photos/vivliothiki-3p1-n8tk.jpg"
     }
   ]
 }

@@ -147,7 +147,10 @@
       "desc": "Υπεύθυνος κ. Καραγιώργιος Αντώνης",
       "tags": "Υπολογιστές, τεχνικά προβλήματα, ιδρυματικοί λογαριασμοί",
       "accessible": true,
-      "photo": "photos/kentro-diktyoy-jev-tjsz.jpg"
+      "photo": "photos/kentro-diktyoy-jev-tjsz.jpg",
+      "photos": [
+        "photos/kentro-diktyoy-jev-lfkk.jpg"
+      ]
     },
     {
       "id": "amfitheatro-alexandros-bpw",

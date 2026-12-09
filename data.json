@@ -182,7 +182,10 @@
       "cat": "building",
       "accessible": true,
       "name_en": "Administration",
-      "photo": "photos/dioikisi-prytaneia-cmf-l27m.jpg"
+      "photo": "photos/dioikisi-prytaneia-cmf-l27m.jpg",
+      "photos": [
+        "photos/dioikisi-prytaneia-cmf-svl3.jpg"
+      ]
     },
     {
       "id": "vivliothiki-3p1",

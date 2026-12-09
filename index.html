@@ -221,6 +221,7 @@ function refresh() { drawChips(); drawMarkers(); render(); drawLine(); }
 
 function select(id, pan) {
   selected = places.find(p => p.id === id) || null;
+  if (selected && drawer.closed) drawer.open();      // ανοίγει το συρτάρι για να φανεί η κάρτα
   if (selected) {
     history.replaceState(null, "", location.pathname + location.search + "#" + encodeURIComponent(selected.id));
     if (pan && !followCenter) map.flyTo([selected.lat, selected.lng], Math.max(map.getZoom(), 19), { duration: .6 });
@@ -301,7 +302,7 @@ let routesView = null, routeLayer = null, shownRoute = null;
 function fitVisible(b) {
   const top = $(".top").getBoundingClientRect().bottom + 30, sh = $("#sheetBox").getBoundingClientRect();
   const wide = window.innerWidth >= 820;
-  map.fitBounds(b, { paddingTopLeft: [wide ? sh.right + 30 : 30, top], paddingBottomRight: [70, wide ? 30 : window.innerHeight - sh.top + 30], maxZoom: 19 });
+  map.fitBounds(b, { paddingTopLeft: [wide && !drawer.closed ? sh.right + 30 : 30, top], paddingBottomRight: [70, wide ? 30 : window.innerHeight - sh.top + 30], maxZoom: 19 });
 }
 function clearRoute() { if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; } shownRoute = null; }
 function showRoute(r, fit = true) {
@@ -484,6 +485,7 @@ $("#nearBtn").addEventListener("click", () => {
   if (nearOn) { startWatch(); toast(t("sorted")); } else if (!needWatch()) stopAll();
   render();
 });
+const drawer = CM.sheetDrawer($("#sheetBox"));
 sheetDrag($("#sheetBox"), $("#grip"), () => { const s = $("#sheetBox");
   if (s.classList.contains("small")) s.classList.remove("small");
   else if (s.classList.contains("big")) s.classList.replace("big", "small");

@@ -284,6 +284,17 @@
       "name_en": "WC 47",
       "where_en": "Ground floor",
       "photo": "photos/wc-47-ar2-tqze.jpg"
+    },
+    {
+      "id": "ekdotirio-eisitirion-karton-emu",
+      "lat": 40.657977,
+      "lng": 22.802585,
+      "name": "Εκδοτήριο Εισιτηρίων, Καρτών",
+      "cat": "office",
+      "where": "Ισόγειο",
+      "accessible": true,
+      "where_en": "1st Floor",
+      "photo": "photos/ekdotirio-eisitirion-karton-emu-gvf4.jpg"
     }
   ]
 }

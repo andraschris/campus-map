@@ -43,7 +43,10 @@
       "name": "Αίθουσα 43",
       "cat": "hall",
       "lat": 40.655506,
-      "lng": 22.80313
+      "lng": 22.80313,
+      "where": "Κτίριο Δαίδαλος, 1ος όροφος",
+      "accessible": true,
+      "lift": true
     },
     {
       "id": "aithoysa-42-7sj",

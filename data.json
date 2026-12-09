@@ -162,6 +162,16 @@
       "accessible": true,
       "where": "Ισόγειο",
       "photo": "photos/filippos-i81-s6tr.jpg"
+    },
+    {
+      "id": "dioikisi-prytaneia-cmf",
+      "lat": 40.656954,
+      "lng": 22.80361,
+      "name": "Διοίκηση - Πρυτανεία",
+      "cat": "building",
+      "accessible": true,
+      "name_en": "Administration",
+      "photo": "photos/dioikisi-prytaneia-cmf-l27m.jpg"
     }
   ]
 }

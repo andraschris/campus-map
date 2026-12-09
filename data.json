@@ -119,7 +119,10 @@
       "name": "Γραφείο κ. Τσαγκάρη (Προέδρου ΜΠΔ)",
       "cat": "office",
       "tags": "Καθηγητές",
-      "photo": "photos/grafeio-k-tsagkari-proedroy--wu0-n3da.jpg"
+      "photo": "photos/grafeio-k-tsagkari-proedroy--wu0-n3da.jpg",
+      "photos": [
+        "photos/grafeio-k-tsagkari-proedroy--wu0-p8g9.jpg"
+      ]
     },
     {
       "id": "amfitheatro-pliroforikis-or6",

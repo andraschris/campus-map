@@ -1095,6 +1095,17 @@
       "photo": "photos/monada-stratigikoy-schediasm-bf3-fbzr.jpg",
       "hours": "Δευ-Παρ 09:00-15:00",
       "hours_en": "Mon-Fri 09:00-15:00"
+    },
+    {
+      "id": "ekklisia-i-n-trion-ierarchon-vxb",
+      "lat": 40.659246,
+      "lng": 22.803662,
+      "name": "Εκκλησία Ι. Ν. Τριών Ιεραρχών",
+      "cat": "building",
+      "where": "Ισόγειο",
+      "accessible": true,
+      "name_en": "Church of the Three Hierarchs",
+      "where_en": "Ground floor"
     }
   ],
   "extra": [

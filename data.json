@@ -1083,6 +1083,16 @@
       "name_en": "WC 300a",
       "where_en": "Ground floor",
       "photo": "photos/wc-300a-8k6-4uhs.jpg"
+    },
+    {
+      "id": "monada-stratigikoy-schediasm-bf3",
+      "lat": 40.657511,
+      "lng": 22.802145,
+      "name": "Μονάδα Στρατηγικού Σχεδιασμού",
+      "cat": "admin",
+      "where": "Ισόγειο",
+      "where_en": "Ground floor",
+      "photo": "photos/monada-stratigikoy-schediasm-bf3-fbzr.jpg"
     }
   ],
   "extra": [

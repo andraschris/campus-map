@@ -895,7 +895,9 @@
       "tags": "Events",
       "accessible": true,
       "name_en": "Alexander Amphitheatre",
-      "photo": "photos/amfitheatro-alexandros-bpw-f7da.jpg"
+      "photo": "photos/amfitheatro-alexandros-bpw-f7da.jpg",
+      "where": "Ισόγειο",
+      "where_en": "Ground floor"
     },
     {
       "id": "kylikeio-luf",

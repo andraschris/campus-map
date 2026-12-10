@@ -879,7 +879,7 @@
       "id": "kentro-diktyoy-jev",
       "lat": 40.655575,
       "lng": 22.804279,
-      "name": "Κέντρο Δικτύου",
+      "name": "Κέντρο Ψηφιακής Διακυβέρνησης - Σίνδου",
       "cat": "office",
       "hours": "Δευ-Παρ 09:00-14:00",
       "desc": "Υπεύθυνος κ. Καραγιώργιος Αντώνης",
@@ -888,7 +888,8 @@
       "photo": "photos/kentro-diktyoy-jev-tjsz.jpg",
       "photos": [
         "photos/kentro-diktyoy-jev-lfkk.jpg"
-      ]
+      ],
+      "name_en": "Digital Governance Center - Sindos"
     },
     {
       "id": "amfitheatro-alexandros-bpw",

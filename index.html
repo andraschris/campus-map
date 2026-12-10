@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612091308">
+<link rel="stylesheet" href="style.css?v=202612100646">
 </head>
 <body>
 <div id="map"></div>
@@ -75,7 +75,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="common.js?v=202612091308"></script>
+<script src="common.js?v=202612100646"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
@@ -91,7 +91,8 @@ const gps = Smoother();
 function visible() {
   const q = norm($("#q").value.trim());
   let v = places.filter(p => (filter === "all" || p.cat === filter) && (!A11y.get("onlyAcc") || p.accessible) &&
-    (!q || norm([p.name, p.name_en, p.where, p.where_en, p.desc, p.desc_en, CATS[p.cat].label, CATS[p.cat].en, p.tags].join(" ")).includes(q)));
+    (!q || norm([p.name, p.name_en, p.where, p.where_en, p.desc, p.desc_en, CATS[p.cat].label, CATS[p.cat].en, p.tags,
+                 ...(p.schedule || []).map(e => e.c + " " + e.p)].join(" ")).includes(q)));
   if (nearOn && me) v = v.slice().sort((a, b) => dist(me, a) - dist(me, b));
   else v = v.slice().sort((a, b) => f(a, "name").localeCompare(f(b, "name"), CM.LANG, { numeric: true }));
   return v;
@@ -157,6 +158,30 @@ function readText(p) {
     p.accessible && t("accEntrance"), p.lift && t("accLift"), p.wc && t("accWc"), f(p, "acc_note"), f(p, "desc")].filter(Boolean);
   return parts.map(x => String(x).trim().replace(/[.·;:!]+$/, "")).join(". ") + ".";
 }
+/* πρόγραμμα αίθουσας: τι γίνεται τώρα και όλη η εβδομάδα */
+const hm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+function nowBlock(p) {
+  const S = p.schedule || []; if (!S.length) return "";
+  const now = new Date(), d = now.getDay(), m = hm(now);
+  if (d < 1 || d > 5) return "";
+  const today = S.filter(e => e.d === d);
+  const cur = today.find(e => e.s <= m && m < e.e);
+  if (cur) return `<div class="nowbox busy"><span class="dotlive" aria-hidden="true"></span><div><b>${t("nowBusy")}: ${esc(cur.c)}</b><small>${esc(cur.p)} · ${cur.s}–${cur.e}</small></div></div>`;
+  const nx = today.find(e => e.s > m);
+  return `<div class="nowbox free"><span class="dotlive" aria-hidden="true"></span><div><b>${t("freeNow")}</b><small>${nx ? tf("nextAt", { t: nx.s }) + ": " + esc(nx.c) : t("freeRest")}</small></div></div>`;
+}
+function schedBlock(p) {
+  const S = p.schedule || []; if (!S.length) return "";
+  const td = new Date().getDay(), m = hm(new Date());
+  const days = [1, 2, 3, 4, 5].filter(d => S.some(e => e.d === d));
+  return `<details class="sched"${schedOpen ? " open" : ""}><summary>${t("sched")} <small>${tf("schedN", { n: S.length })}</small></summary>
+    ${days.map(d => `<div class="sday${d === td ? " today" : ""}"><div class="sdh">${t("days")[d]}${d === td ? ` · ${t("today")}` : ""}</div>
+      ${S.filter(e => e.d === d).map(e => `<div class="srow${d === td && e.s <= m && m < e.e ? " live" : ""}"><span class="st">${e.s}–${e.e}</span>
+        <span class="sc"><b>${esc(e.c)}</b><small>${esc(e.p)}${e.sem ? " · " + esc(e.sem) + " " + t("semShort") : ""}</small></span></div>`).join("")}</div>`).join("")}
+    ${data.settings.scheduleNote ? `<p class="small-note">${esc(f(data.settings, "scheduleNote"))}</p>` : ""}</details>`;
+}
+let schedOpen = false;
+
 /* φωτογραφίες: κύρια + επιπλέον, με μεγέθυνση */
 const allPhotos = p => [p.photo, ...(p.photos || [])].filter(Boolean);
 function galleryBlock(p) {
@@ -198,6 +223,7 @@ function renderCard() {
     <h2>${esc(f(p, "name"))}</h2>
     ${f(p, "where") ? `<div class="meta">${esc(f(p, "where"))}</div>` : ""}
     ${f(p, "hours") ? `<div class="meta">${t("hours")}: ${esc(f(p, "hours"))}</div>` : ""}
+    ${navOn ? "" : nowBlock(p)}
     ${accBlock(p)}
     ${f(p, "desc") ? `<p>${esc(f(p, "desc"))}</p>` : ""}
     <div class="btns">
@@ -212,7 +238,7 @@ function renderCard() {
       ${api ? `<button class="btn wide" id="routesBtn">${t("routes")}</button>` : ""}
       ${api && !rec ? `<button class="btn wide" id="recBtn">${t("recStart")}</button>` : ""}
       ${api && drafts().some(d => d.place_id === p.id) ? `<button class="btn wide" id="draftBtn">${t("recDraft")}</button>` : ""}
-    </div>${close ? "" : photoBlock(p)}${filesBlock(p)}</div>`;
+    </div>${schedBlock(p)}${close ? "" : photoBlock(p)}${filesBlock(p)}</div>`;
   lastCard = Date.now();
 }
 
@@ -525,6 +551,7 @@ $("#sheet").addEventListener("click", async e => {
     try { await navigator.clipboard.writeText(url); toast(t("copied")); } catch (err) { toast(url, 6000); }
   }
 });
+$("#sheet").addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("sched")) schedOpen = e.target.open; }, true);
 $("#sheet").addEventListener("keydown", e => { const it = e.target.closest(".item"); if (!it || (e.key !== "Enter" && e.key !== " ") || e.target.closest("button")) return;
   e.preventDefault(); if (it.classList.contains("route")) it.click(); else select(it.dataset.id, true); });
 /* ---------- QR code σημείου ---------- */

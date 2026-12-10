@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0f3d5e">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612091308">
+<link rel="stylesheet" href="style.css?v=202612100646">
 <style>
 .leaflet-top{top:calc(var(--st) + 168px)}
 .hint small{font-weight:500;opacity:.85}
@@ -148,7 +148,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="common.js?v=202612091308"></script>
+<script src="common.js?v=202612100646"></script>
 <script>
 {
 const { CATS, DATA_FILE, $, esc, ls, toast, norm, normalize, newId, makeMap, icon, tipOffset, meIcon, Smoother, sheetDrag } = CM;
@@ -243,7 +243,8 @@ function render() {
       ${p.name_en ? `<div class="meta">EN: ${esc(p.name_en)}</div>` : ""}
       ${p.where ? `<div class="meta">${esc(p.where)}</div>` : ""}${p.hours ? `<div class="meta">Ωράριο: ${esc(p.hours)}</div>` : ""}
       ${p.accessible || p.lift || p.wc ? `<div class="meta">${[p.accessible && "♿ Προσβάσιμη είσοδος", p.lift && "🛗 Ανελκυστήρας", p.wc && "🚻 WC ΑμεΑ"].filter(Boolean).join(" · ")}</div>` : ""}
-      ${p.acc_note ? `<div class="meta">${esc(p.acc_note)}</div>` : ""}${p.desc ? `<p>${esc(p.desc)}</p>` : ""}${p.desc_en ? `<p class="meta">EN: ${esc(p.desc_en)}</p>` : ""}
+      ${p.acc_note ? `<div class="meta">${esc(p.acc_note)}</div>` : ""}
+      ${(p.schedule || []).length ? `<div class="meta">📅 Πρόγραμμα: ${p.schedule.length} μαθήματα/εβδομάδα (${[...new Set(p.schedule.map(e => ["", "Δευ", "Τρί", "Τετ", "Πέμ", "Παρ"][e.d]))].join(", ")})</div>` : ""}${p.desc ? `<p>${esc(p.desc)}</p>` : ""}${p.desc_en ? `<p class="meta">EN: ${esc(p.desc_en)}</p>` : ""}
       ${p.photo ? `<figure class="photo"><img src="${esc(photoSrc(p.photo))}" alt=""></figure>` : ""}
       ${(p.photos || []).length ? `<div class="gal">${p.photos.map(x => `<img src="${esc(photoSrc(x))}" alt="">`).join("")}</div>` : ""}
       ${(p.files || []).length ? `<div class="files">${p.files.map(a => `<a href="${esc(a.url)}" target="_blank" rel="noopener">${a.type === "pdf" ? "📄" : a.type === "youtube" ? "▶" : "🔗"} ${esc(a.title)}</a>`).join("")}</div>` : ""}

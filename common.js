@@ -46,6 +46,8 @@ window.CM = (() => {
       startAway: "Η αφετηρία απέχει {d} από εσάς", routeLen: "{d} · περίπου {m}′", followRoute: "Ακολούθησε αυτή τη διαδρομή",
       backCard: "← Πίσω στο σημείο", sortedNear: "Πρώτα οι διαδρομές με αφετηρία πιο κοντά σας", sortedNew: "Πρώτα οι πιο πρόσφατες (η θέση σας δεν είναι διαθέσιμη)",
       routesFail: "Οι διαδρομές δεν φορτώθηκαν. Ελέγξτε τη σύνδεση.", pointsN: "σημεία",
+      sched: "📅 Πρόγραμμα αίθουσας", schedN: "{n} μαθήματα την εβδομάδα", nowBusy: "Τώρα", freeNow: "Ελεύθερη τώρα", nextAt: "επόμενο {t}", freeRest: "Ελεύθερη για την υπόλοιπη ημέρα", today: "σήμερα", semShort: "εξάμ.",
+      days: ["Κυριακή", "Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο"],
       photos: "Φωτογραφίες", files: "📎 Σχετικά αρχεία", openYt: "Άνοιγμα στο YouTube", pdf: "PDF", link: "Σύνδεσμος", playVideo: "Αναπαραγωγή βίντεο", photoN: "Φωτογραφία {n} από {t}"
     },
     en: {
@@ -81,6 +83,8 @@ window.CM = (() => {
       startAway: "Start is {d} from you", routeLen: "{d} · about {m}′", followRoute: "Follow this route",
       backCard: "← Back to place", sortedNear: "Routes starting nearest to you first", sortedNew: "Newest first (your location is not available)",
       routesFail: "Routes could not be loaded. Check your connection.", pointsN: "points",
+      sched: "📅 Room timetable", schedN: "{n} classes per week", nowBusy: "Now", freeNow: "Free now", nextAt: "next at {t}", freeRest: "Free for the rest of the day", today: "today", semShort: "sem.",
+      days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
       photos: "Photos", files: "📎 Related files", openYt: "Open in YouTube", pdf: "PDF", link: "Link", playVideo: "Play video", photoN: "Photo {n} of {t}"
     }
   };

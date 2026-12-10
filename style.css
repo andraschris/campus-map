@@ -216,3 +216,14 @@ html.a-contrast .filelink,html.a-contrast .yt{border:2px solid #000}
 html.a-contrast .nowbox,html.a-contrast .sched{border:2px solid #000}
 .snote{display:block;font-style:normal;font-size:13px;color:#8a4b00;margin-top:2px}
 .snote.top{margin:0 0 8px;background:#fff4e5;border-radius:8px;padding:8px 10px}
+
+/* όροφος / κτίριο: τονισμένο */
+.fl{font-weight:800;color:#b34700}
+.floorbadge{display:flex;gap:10px;align-items:center;background:#eef4fa;border:1px solid #cfe0ef;border-radius:12px;padding:8px 12px;margin:8px 0;font-size:16px;line-height:1.3}
+.floorbadge .fi{font-size:20px}
+.floorbadge small{display:block;font-size:12px;color:var(--mute);font-weight:700}
+.floorbadge.up{background:#fff4e5;border-color:#f5c48a}
+.floorbadge.big{font-size:20px;padding:12px 14px;margin:-2px 0 10px}
+.floorbadge.big .fi{font-size:26px}
+.floorbadge.big .fl{font-size:22px}
+html.a-contrast .floorbadge{border:2px solid #000;background:#fff}

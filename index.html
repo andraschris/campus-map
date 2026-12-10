@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100710">
+<link rel="stylesheet" href="style.css?v=202612100843">
 </head>
 <body>
 <div id="map"></div>
@@ -75,7 +75,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="common.js?v=202612100710"></script>
+<script src="common.js?v=202612100843"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
@@ -123,7 +123,7 @@ function renderList() {
     const c = CATS[p.cat];
     return `<div class="item" data-id="${esc(p.id)}" tabindex="0" role="button">
       <div class="dot" style="background:${c.c}">${c.i}</div>
-      <div><b>${esc(f(p, "name"))}</b><span>${esc(f(p, "where") || catLabel(p.cat))}</span></div>
+      <div><b>${esc(f(p, "name"))}</b><span>${f(p, "where") ? whereHtml(p) : esc(catLabel(p.cat))}</span></div>
       ${me ? `<em>${fmt(dist(me, p))}</em>` : ""}</div>`;
   }).join("") : `<p class="empty">${places.length ? t("none") : t("empty")}</p>`);
 }
@@ -138,13 +138,29 @@ function navState(p) {
   return { k, d, rel, instr, hasHeading: h !== null };
 }
 const arrow = rel => `<div class="arrow" style="transform:rotate(${rel}deg)"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="#fff"/></svg></div>`;
+/* όροφος: αναγνωρίζεται από το πεδίο «Κτίριο / όροφος / αίθουσα» και τονίζεται */
+const FLOOR_RE = /(υπόγειο|ημιώροφο[ςσ]?|ισόγειο|\d+\s*ο[ςσ]?\s*όροφο[ςσ]?|basement|mezzanine|ground\s*floor|\d+(?:st|nd|rd|th)\s*floor)/i;
+const floorOf = p => { const m = (f(p, "where") || "").match(FLOOR_RE); return m ? m[1] : null; };
+const isGround = fl => /ισόγειο|ground/i.test(fl || "");
+/* «1ος όροφος» → «στον 1ο όροφο», «υπόγειο» → «στο υπόγειο», «2nd floor» → «on the 2nd floor» */
+const floorPhrase = fl => CM.LANG === "en" ? "on the " + fl
+  : /όροφ/i.test(fl) ? "στον " + fl.replace(/(\d+)\s*ο[ςσ]?\s*όροφο[ςσ]?/i, "$1ο όροφο") : "στο " + fl.toLowerCase();
+function whereHtml(p) { const w = f(p, "where") || "", fl = floorOf(p);
+  return fl ? esc(w).replace(esc(fl), `<b class="fl">${esc(fl)}</b>`) : esc(w); }
+function floorBadge(p, big) {
+  const w = f(p, "where"); if (!w) return "";
+  const fl = floorOf(p), up = fl && !isGround(fl);
+  return `<div class="floorbadge${big ? " big" : ""}${up ? " up" : ""}"><span class="fi" aria-hidden="true">${up ? "⬆" : "🏢"}</span><span>${big ? `<small>${t("destIs")}</small>` : ""}${whereHtml(p)}</span></div>`;
+}
+
 function navBlock(p, s) {
   if (!navOn) return "";
   const extra = me ? `<div class="navx"><span>${t("gps")} ±${me.acc} ${t("m")}</span></div>` : "";
   if (s.k === "wait") return `<div class="nav"><div class="arrow">…</div><div>${t("locating")}</div></div>` + extra;
-  if (s.k === "arrived") return `<div class="nav done"><div class="arrow">✓</div><div><strong>${t("arrived")}</strong>${esc(f(p, "where") || "")}</div></div>` + extra;
-  if (s.k === "near") return `<div class="nav near">${arrow(s.rel)}<div><strong>${t("nearHere")}</strong>${fmt(s.d)} · ${s.instr} · ${t("lookAround")}</div></div>` + extra;
-  return `<div class="nav">${arrow(s.rel)}<div><strong>${fmt(s.d)}</strong>${s.instr} · ${t("approx")} ${Math.max(1, Math.round(s.d / 80))}′ ${t("walk")}</div></div>` + extra;
+  const fl = floorOf(p), up = fl && !isGround(fl);
+  if (s.k === "arrived") return `<div class="nav done"><div class="arrow">✓</div><div><strong>${up ? t("arrivedBldg") : t("arrived")}</strong>${up ? esc(tf("goFloor", { f: floorPhrase(fl) })) : esc(f(p, "where") || "")}</div></div>` + floorBadge(p, true) + extra;
+  if (s.k === "near") return `<div class="nav near">${arrow(s.rel)}<div><strong>${t("nearHere")}</strong>${fmt(s.d)} · ${s.instr} · ${t("lookAround")}</div></div>` + floorBadge(p, true) + extra;
+  return `<div class="nav">${arrow(s.rel)}<div><strong>${fmt(s.d)}</strong>${s.instr} · ${t("approx")} ${Math.max(1, Math.round(s.d / 80))}′ ${t("walk")}</div></div>` + floorBadge(p, true) + extra;
 }
 function accBlock(p) {
   const a = [p.accessible && "♿ " + t("accEntrance"), p.lift && "🛗 " + t("accLift"), p.wc && "🚻 " + t("accWc")].filter(Boolean);
@@ -222,7 +238,7 @@ function renderCard() {
     <button class="back" id="backBtn">${t("back")}</button>${recBlock(p)}${navBlock(p, s)}${close ? photoBlock(p, true) : ""}
     <div class="cat" style="color:${c.c}">${esc(catLabel(p.cat))}</div>
     <h2>${esc(f(p, "name"))}</h2>
-    ${f(p, "where") ? `<div class="meta">${esc(f(p, "where"))}</div>` : ""}
+    ${navOn ? "" : floorBadge(p, false)}
     ${f(p, "hours") ? `<div class="meta">${t("hours")}: ${esc(f(p, "hours"))}</div>` : ""}
     ${navOn ? "" : nowBlock(p)}
     ${accBlock(p)}
@@ -386,7 +402,8 @@ function announce() {
     if (s.k === "arrived") { A11y.buzz([250, 120, 250]); stats.track(selected.id, "arrive"); }
     lastK = s.k;
   }
-  const txt = s.k === "arrived" ? t("arrived") + " " + f(selected, "name") : s.k === "near" ? t("nearHere") + ", " + fmt(s.d) : fmt(s.d) + ", " + s.instr;
+  const wh = f(selected, "where") ? " · " + f(selected, "where") : "";
+  const txt = s.k === "arrived" ? t("arrived") + " " + f(selected, "name") + wh : s.k === "near" ? t("nearHere") + ", " + fmt(s.d) + wh : fmt(s.d) + ", " + s.instr;
   if (txt !== lastLiveTxt && (now - lastLive > 8000 || s.k !== "far")) { $("#live").textContent = txt; lastLive = now; lastLiveTxt = txt; }
 }
 
@@ -398,9 +415,12 @@ function guide() {
   if (!navOn || !selected || !me || !Voice.enabled) return;
   const s = navState(selected), now = Date.now(), name = f(selected, "name");
   const speak = (txt, urgent) => { Voice.say(txt, urgent); G.last = now; G.said = s.instr; };
-  if (!G.started) { G.started = true; G.mile = s.d; speak(tf("sayStart", { n: name, d: sayMeters(s.d) }) + " " + (s.hasHeading ? s.instr + "." : tf("sayDir", { t: s.instr })), true); return; }
-  if (s.k === "arrived") { if (!G.arrived) { G.arrived = G.near = true; speak(tf("sayArrived", { n: name }) + (f(selected, "where") ? " " + f(selected, "where") + "." : ""), true); } return; }
-  if (s.k === "near") { if (!G.near) { G.near = true; speak(t("sayNear"), true); } return; }
+  const where = f(selected, "where"), fl = floorOf(selected), up = fl && !isGround(fl);
+  if (!G.started) { G.started = true; G.mile = s.d;
+    speak(tf("sayStart", { n: name, d: sayMeters(s.d) }) + (where ? " " + tf("sayWhere", { w: where }) : "") + " " + (s.hasHeading ? s.instr + "." : tf("sayDir", { t: s.instr })), true); return; }
+  if (s.k === "arrived") { if (!G.arrived) { G.arrived = G.near = true;
+    speak(up ? tf("sayArrivedBldg", { n: name, f: floorPhrase(fl) }) : tf("sayArrived", { n: name }) + (where ? " " + where + "." : ""), true); } return; }
+  if (s.k === "near") { if (!G.near) { G.near = true; speak(where ? tf("sayNearFloor", { w: where }) : t("sayNear"), true); } return; }
   /* ορόσημα απόστασης */
   for (const m of [300, 200, 100, 50, 30]) if (s.d <= m && G.mile > m) { G.mile = m; speak(tf("sayDist", { d: sayMeters(s.d), t: s.instr })); return; }
   /* αλλαγή κατεύθυνσης: λέγεται όταν σταθεροποιηθεί για 2,5″ */

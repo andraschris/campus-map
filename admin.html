@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0f3d5e">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100710">
+<link rel="stylesheet" href="style.css?v=202612100843">
 <style>
 .leaflet-top{top:calc(var(--st) + 168px)}
 .hint small{font-weight:500;opacity:.85}
@@ -113,7 +113,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
     <label for="fName">Όνομα *</label><input id="fName" required maxlength="90">
     <label for="fNameEn" class="en">Name (English)</label><input id="fNameEn" maxlength="90">
     <label for="fCat">Κατηγορία</label><select id="fCat"></select>
-    <label for="fWhere">Κτίριο / όροφος / αίθουσα</label><input id="fWhere" placeholder="π.χ. Κτίριο Β, 1ος όροφος, Β104" maxlength="120">
+    <label for="fWhere">Κτίριο / όροφος / αίθουσα <small style="font-weight:500;color:var(--mute)">— γράψτε τον όροφο (π.χ. «1ος όροφος», «Ισόγειο»): τονίζεται στην οθόνη και στη φωνή</small></label><input id="fWhere" placeholder="π.χ. Κτίριο Β, 1ος όροφος, Β104" maxlength="120">
     <label for="fWhereEn" class="en">Building / floor / room (English)</label><input id="fWhereEn" placeholder="e.g. Building B, 1st floor, B104" maxlength="120">
     <label for="fHours">Ωράριο</label><input id="fHours" placeholder="π.χ. Δευ–Παρ 09:00–15:00" maxlength="80">
     <label for="fHoursEn" class="en">Hours (English)</label><input id="fHoursEn" placeholder="e.g. Mon–Fri 09:00–15:00" maxlength="80">
@@ -184,7 +184,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="common.js?v=202612100710"></script>
+<script src="common.js?v=202612100843"></script>
 <script>
 {
 const { CATS, DATA_FILE, $, esc, ls, toast, norm, normalize, newId, makeMap, icon, tipOffset, meIcon, Smoother, sheetDrag } = CM;

@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612101301">
+<link rel="stylesheet" href="style.css?v=202612101405">
 </head>
 <body>
 <div id="map"></div>
@@ -93,7 +93,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="common.js?v=202612101301"></script>
+<script src="common.js?v=202612101405"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
@@ -256,7 +256,12 @@ let hoursOpen = false;
 
 /* ---------- αξιολόγηση της εφαρμογής ---------- */
 const fbCan = () => !!(data && data.settings.routesUrl && data.settings.routesKey);
-const fbLink = () => fbCan() ? `<div class="fbfoot"><button class="btn wide" data-fb="1">${t("fbOpen")}</button></div>` : "";
+const ytOk = u => /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(u || "");
+const fbLink = () => {
+  const yt = ytOk(data.settings.youtube) ? `<a class="btn wide ytch" href="${esc(data.settings.youtube)}" target="_blank" rel="noopener"><span class="ytico" aria-hidden="true">▶</span>${t("ytChannel")}</a>` : "";
+  const fb = fbCan() ? `<button class="btn wide" data-fb="1">${t("fbOpen")}</button>` : "";
+  return yt || fb ? `<div class="fbfoot">${yt}${fb}</div>` : "";
+};
 let fbRating = 0;
 function drawStars() {
   $("#fbStars").innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${n === fbRating}" aria-label="${t("fbStar")[n]}" data-star="${n}" class="star${n <= fbRating ? " on" : ""}">★</button>`).join("");

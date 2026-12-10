@@ -291,7 +291,9 @@ html.is-offline .offbar{display:block}
 .star.on{color:#f5a623}
 .star:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:8px}
 .starlbl{text-align:center;font-weight:700;color:var(--mute);min-height:22px}
-.fbfoot{padding:14px 0 4px}
+.fbfoot{padding:14px 0 4px;display:grid;gap:8px}
+.btn.ytch{background:#fff;border:2px solid #e62117;color:#c4170f;gap:10px}
+.ytch .ytico{display:grid;place-items:center;width:30px;height:21px;border-radius:6px;background:#e62117;color:#fff;font-size:11px}
 .fbask{display:block;width:100%;border:1px dashed #f5a623;background:#fff8ec;color:#8a4b00;border-radius:12px;padding:10px;font-weight:800;margin:2px 0 8px;cursor:pointer;min-height:44px}
 html.a-contrast .star.on{color:#b35c00}
 

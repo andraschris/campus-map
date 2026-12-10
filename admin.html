@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0f3d5e">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612101301">
+<link rel="stylesheet" href="style.css?v=202612101405">
 <style>
 .leaflet-top{top:calc(var(--st) + 168px)}
 .hint small{font-weight:500;opacity:.85}
@@ -192,6 +192,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
     <h2>Ρυθμίσεις χάρτη</h2>
     <label for="sName">Τίτλος (ελληνικά)</label><input id="sName" required maxlength="80">
     <label for="sNameEn">Title (English)</label><input id="sNameEn" maxlength="80">
+    <label for="sYt">Κανάλι YouTube του Τμήματος (σύνδεσμος – εμφανίζεται κάτω από τη λίστα σημείων)</label><input id="sYt" type="url" placeholder="https://www.youtube.com/@…">
     <label for="sSemEnd">Λήξη εξαμήνου (για την «Προσθήκη στο ημερολόγιο» των μαθημάτων)</label><input id="sSemEnd" type="date">
     <fieldset class="accset"><legend>🧭 Διαδρομές χρηστών (Supabase)</legend>
       <label for="sRUrl">Project URL</label><input id="sRUrl" placeholder="https://xxxx.supabase.co" autocomplete="off">
@@ -205,7 +206,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="common.js?v=202612101301"></script>
+<script src="common.js?v=202612101405"></script>
 <script>
 {
 const { CATS, DATA_FILE, $, esc, ls, toast, norm, normalize, newId, makeMap, icon, tipOffset, meIcon, Smoother, sheetDrag } = CM;
@@ -567,7 +568,7 @@ $("#addHere").addEventListener("click", () => gps((ll, acc) => { showMe(ll, acc)
 
 /* ---------- ρυθμίσεις ---------- */
 $("#settingsBtn").addEventListener("click", () => { $("#sName").value = data.settings.name; $("#sNameEn").value = data.settings.name_en || "";
-  $("#sRUrl").value = data.settings.routesUrl || ""; $("#sRKey").value = data.settings.routesKey || ""; $("#sSemEnd").value = data.settings.semesterEnd || ""; $("#sCenter").checked = false; $("#setDlg").showModal(); });
+  $("#sRUrl").value = data.settings.routesUrl || ""; $("#sRKey").value = data.settings.routesKey || ""; $("#sSemEnd").value = data.settings.semesterEnd || ""; $("#sYt").value = data.settings.youtube || ""; $("#sCenter").checked = false; $("#setDlg").showModal(); });
 $("#setCancel").addEventListener("click", () => $("#setDlg").close());
 $("#setForm").addEventListener("submit", e => {
   e.preventDefault(); data.settings.name = $("#sName").value.trim() || data.settings.name; data.settings.name_en = $("#sNameEn").value.trim();
@@ -575,6 +576,9 @@ $("#setForm").addEventListener("submit", e => {
   if (rk.startsWith("sb_secret")) { toast("Αυτό είναι το secret κλειδί – βάλτε το publishable!", 6000); return; }
   if (ru) data.settings.routesUrl = ru; else delete data.settings.routesUrl;
   if (rk) data.settings.routesKey = rk; else delete data.settings.routesKey;
+  const yt = $("#sYt").value.trim();
+  if (yt && !/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(yt)) { toast("Ο σύνδεσμος του καναλιού πρέπει να είναι διεύθυνση youtube.com", 5000); return; }
+  if (yt) data.settings.youtube = yt; else delete data.settings.youtube;
   if ($("#sSemEnd").value) data.settings.semesterEnd = $("#sSemEnd").value; else delete data.settings.semesterEnd;
   if ($("#sCenter").checked) { const c = map.getCenter(); data.settings.center = [+c.lat.toFixed(6), +c.lng.toFixed(6)]; data.settings.zoom = map.getZoom(); data.settings.fixedView = true; }
   $("#orgName").textContent = data.settings.name; $("#setDlg").close(); push("Ρυθμίσεις χάρτη");

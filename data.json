@@ -1092,7 +1092,9 @@
       "cat": "admin",
       "where": "Ισόγειο",
       "where_en": "Ground floor",
-      "photo": "photos/monada-stratigikoy-schediasm-bf3-fbzr.jpg"
+      "photo": "photos/monada-stratigikoy-schediasm-bf3-fbzr.jpg",
+      "hours": "Δευ-Παρ 09:00-15:00",
+      "hours_en": "Mon-Fri 09:00-15:00"
     }
   ],
   "extra": [

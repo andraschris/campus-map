@@ -1047,7 +1047,11 @@
           "title_en": "Information",
           "url": "https://www.ihu.gr/monades/athlitismos-gymnastirio#home"
         }
-      ]
+      ],
+      "where": "Ισόγειο",
+      "hours": "Δευ-Παρ 09:00-15:00",
+      "where_en": "1st Floor",
+      "hours_en": "Mon-Fri 09:00-15:00"
     }
   ]
 }

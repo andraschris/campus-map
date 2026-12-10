@@ -901,7 +901,10 @@
       "name_en": "Alexander Amphitheatre",
       "photo": "photos/amfitheatro-alexandros-bpw-f7da.jpg",
       "where": "Ισόγειο",
-      "where_en": "Ground floor"
+      "where_en": "Ground floor",
+      "photos": [
+        "photos/amfitheatro-alexandros-bpw-u1ia.jpg"
+      ]
     },
     {
       "id": "kylikeio-luf",

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0f3d5e">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100903">
+<link rel="stylesheet" href="style.css?v=202612101244">
 <style>
 .leaflet-top{top:calc(var(--st) + 168px)}
 .hint small{font-weight:500;opacity:.85}
@@ -205,7 +205,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="common.js?v=202612100903"></script>
+<script src="common.js?v=202612101244"></script>
 <script>
 {
 const { CATS, DATA_FILE, $, esc, ls, toast, norm, normalize, newId, makeMap, icon, tipOffset, meIcon, Smoother, sheetDrag } = CM;
@@ -297,7 +297,7 @@ function render() {
   if (selected) {
     const p = selected, c = CATS[p.cat];
     const missing = [!p.photo && "φωτογραφία", !p.name_en && "αγγλικό όνομα", p.desc && !p.desc_en && "αγγλική περιγραφή"].filter(Boolean);
-    $("#sheet").innerHTML = `<div class="card"><button class="back" id="backBtn">← Όλα τα σημεία</button>
+    $("#sheet").innerHTML = `<div class="card"><button class="back" id="backBtn"><span class="arr" aria-hidden="true">←</span>Πίσω σε όλα τα σημεία</button>
       <div class="cat" style="color:${c.c}">${esc(c.label)}</div><h2>${esc(p.name)}</h2>
       ${p.name_en ? `<div class="meta">EN: ${esc(p.name_en)}</div>` : ""}
       ${p.where ? `<div class="meta">${esc(p.where)}</div>` : ""}${p.hours ? `<div class="meta">Ωράριο: ${esc(p.hours)}</div>` : ""}
@@ -666,7 +666,7 @@ function renderRoutesAdmin() {
         ${v.tab !== "rejected" ? `<button class="btn red" data-act="rejected">✕ Απόρριψη</button>` : ""}
         ${v.tab !== "pending" ? `<button class="btn red" data-act="delete">🗑 Διαγραφή</button>` : ""}
       </div></div>`).join("");
-  $("#sheet").innerHTML = `<div class="card"><button class="back" data-act="close">← Πίσω στα σημεία</button><h2>Διαδρομές χρηστών</h2>
+  $("#sheet").innerHTML = `<div class="card"><button class="back" data-act="close"><span class="arr" aria-hidden="true">←</span>Πίσω σε όλα τα σημεία</button><h2>Διαδρομές χρηστών</h2>
     <div class="chips" style="padding-left:0">${tab("pending", "Προς έγκριση")}${tab("approved", "Εγκεκριμένες")}${tab("rejected", "Απορριφθείσες")}</div>
     ${list}<p class="small-note">Συνδεδεμένος ως ${esc(ls.get(SBKEY)?.email || "")} · <button class="back" data-act="logout" style="display:inline;min-height:0;padding:0">Αποσύνδεση</button></p></div>`;
 }
@@ -746,7 +746,7 @@ function renderStats() {
       <div class="btns"><button class="btn" data-act="csv">⬇ Εξαγωγή CSV</button><button class="btn" data-act="reload">↻ Ανανέωση</button></div>
       <p class="small-note">Μία προβολή μετρά μία φορά ανά σημείο ανά επίσκεψη. «Αφίξεις» = όσοι έφτασαν με την πλοήγηση. Οι συσκευές όπου έχει γίνει σύνδεση διαχειριστή δεν μετρούν. Δεν καταγράφεται κανένα προσωπικό στοιχείο.</p>`;
   }
-  $("#sheet").innerHTML = `<div class="card"><button class="back" data-act="close">← Πίσω στα σημεία</button><h2>📊 Στατιστικά</h2>
+  $("#sheet").innerHTML = `<div class="card"><button class="back" data-act="close"><span class="arr" aria-hidden="true">←</span>Πίσω σε όλα τα σημεία</button><h2>📊 Στατιστικά</h2>
     <div class="chips" style="padding-left:0">${chip("7d", "7 ημέρες")}${chip("30d", "30 ημέρες")}${chip("12m", "12 μήνες")}</div>
     <label for="stPlace" class="sr">Σημείο</label><select id="stPlace" class="stsel"><option value="">Όλα τα σημεία</option>${data.places.slice().sort((a, b) => a.name.localeCompare(b.name, "el", { numeric: true }))
       .map(p => `<option value="${esc(p.id)}"${v.place === p.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>${body}</div>`;
@@ -803,7 +803,7 @@ function renderFb() {
         : `<p class="empty">Καμία αξιολόγηση${v.filter !== "all" ? " σε αυτό το φίλτρο" : " ακόμη"}.</p>`}
       <div class="btns"><button class="btn" data-fa="csv">⬇ Εξαγωγή CSV</button><button class="btn" data-fa="reload">↻ Ανανέωση</button></div>`;
   }
-  $("#sheet").innerHTML = `<div class="card"><button class="back" data-fa="close">← Πίσω στα σημεία</button><h2>⭐ Αξιολογήσεις εφαρμογής</h2>${body}</div>`;
+  $("#sheet").innerHTML = `<div class="card"><button class="back" data-fa="close"><span class="arr" aria-hidden="true">←</span>Πίσω σε όλα τα σημεία</button><h2>⭐ Αξιολογήσεις εφαρμογής</h2>${body}</div>`;
 }
 async function fbClick(e) {
   const fc = e.target.closest("[data-fbf]"); if (fc) { fbv.filter = fc.dataset.fbf; return render(); }

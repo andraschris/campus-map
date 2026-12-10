@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100903">
+<link rel="stylesheet" href="style.css?v=202612101244">
 </head>
 <body>
 <div id="map"></div>
@@ -93,7 +93,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="common.js?v=202612100903"></script>
+<script src="common.js?v=202612101244"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
@@ -282,7 +282,7 @@ const allFiles = () => places.flatMap(p => (p.files || []).filter(a => a && a.ur
 const FTABS = [["all", "tabAll"], ["pdf", "tabPdf"], ["link", "tabLink"], ["youtube", "tabYt"]];
 function renderFiles() {
   const all = allFiles(), n = k => k === "all" ? all.length : all.filter(a => a.type === k).length;
-  $("#sheet").innerHTML = `<div class="card"><button class="back" data-fv="close">${t("back")}</button><h2>${t("matTitle")}</h2>
+  $("#sheet").innerHTML = `<div class="card"><button class="back" data-fv="close"><span class="arr" aria-hidden="true">←</span>${t("back")}</button><h2>${t("matTitle")}</h2>
     <div class="chips ftabs" style="padding-left:0">${FTABS.filter(([k]) => k === "all" || n(k)).map(([k, l]) =>
       `<button class="chip${filesView.tab === k ? " on" : ""}" data-ftab="${k}" style="border:1px solid var(--line)">${t(l)} <small>${n(k)}</small></button>`).join("")}</div>
     <input id="fvQ" type="search" class="stsel" placeholder="${t("matSearch")}" autocomplete="off" value="${esc(filesView.q)}">
@@ -340,7 +340,7 @@ function renderMy() {
   const S = mySessions(), d = dow7(new Date());
   const todayS = S.filter(e => e.d === d).sort((a, b) => a.s.localeCompare(b.s));
   const days = [1, 2, 3, 4, 5, 6, 7].filter(x => S.some(e => e.d === x));
-  $("#sheet").innerHTML = `<div class="card"><button class="back" data-my="close">${t("back")}</button><h2>${t("my")}</h2>
+  $("#sheet").innerHTML = `<div class="card"><button class="back" data-my="close"><span class="arr" aria-hidden="true">←</span>${t("back")}</button><h2>${t("my")}</h2>
     ${!mine.size ? `<p class="empty">${t("myEmpty")}</p>` : `
     <h3 class="sth">${t("myToday")} · ${t("days")[d % 7]}</h3>${todayS.length ? todayS.map(e => sessRow(e, true)).join("") : `<p class="empty" style="padding:4px 0">${t("myNoToday")}</p>`}
     <details class="sched"${myWeekOpen ? " open" : ""} id="myWeek"><summary>${t("myWeek")}</summary>${days.map(x => `<div class="sday${x === d ? " today" : ""}"><div class="sdh">${t("days")[x % 7]}</div>
@@ -431,7 +431,7 @@ function renderCard() {
   const s = navOn ? navState(p) : { k: "off" };
   const close = s.k === "near" || s.k === "arrived";
   $("#sheet").innerHTML = `<div class="card">
-    <button class="back" id="backBtn">${t("back")}</button>${recBlock(p)}${navBlock(p, s)}${close ? photoBlock(p, true) : ""}
+    <button class="back" id="backBtn"><span class="arr" aria-hidden="true">←</span>${t("back")}</button>${recBlock(p)}${navBlock(p, s)}${close ? photoBlock(p, true) : ""}
     <div class="cat" style="color:${c.c}">${esc(catLabel(p.cat))}</div>
     <h2>${esc(f(p, "name"))}</h2>
     ${navOn ? "" : floorBadge(p, false)}
@@ -584,7 +584,7 @@ function renderRoutes() {
       ${r._d != null ? `<span class="away">${tf("startAway", { d: fmt(r._d) })}</span>` : ""}</div>
       ${shownRoute === r.id ? `<button class="btn dark follow" data-follow="${r.id}">${t("followRoute")}</button>` : ""}
     </div>`).join("");
-  $("#sheet").innerHTML = `<div class="card"><button class="back" id="backCardBtn">${t("backCard")}</button>
+  $("#sheet").innerHTML = `<div class="card"><button class="back" id="backCardBtn"><span class="arr" aria-hidden="true">←</span>${t("backCard")}</button>
     <h2>${t("routes").replace(/^\S+\s/, "")}</h2><div class="meta">→ ${esc(f(p, "name"))}</div>${body}</div>`;
 }
 

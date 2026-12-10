@@ -1068,6 +1068,19 @@
       "hours": "Δευ-Παρ 09:00-15:00",
       "where_en": "Ground floor",
       "hours_en": "Mon-Fri 09:00-15:00"
+    },
+    {
+      "id": "wc-300a-8k6",
+      "lat": 40.656928,
+      "lng": 22.802428,
+      "name": "WC 300a",
+      "cat": "wc",
+      "where": "Ισόγειο",
+      "accessible": true,
+      "wc": true,
+      "name_en": "WC 300a",
+      "where_en": "Ground floor",
+      "photo": "photos/wc-300a-8k6-4uhs.jpg"
     }
   ],
   "extra": [

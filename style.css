@@ -263,3 +263,18 @@ html.is-offline .offbar{display:block}
 .installbar .btn{min-height:40px}
 @media(min-width:820px){.installbar{left:auto;width:380px}}
 .myrow .sc small{display:block}
+
+/* «Υλικό»: όλα τα συνημμένα */
+.ftabs small{font-weight:600;opacity:.75;margin-left:2px}
+.mat{border-bottom:1px solid var(--line);padding:6px 0 8px}
+.mat .filelink{margin-bottom:4px}
+.plink{border:0;background:#e8f1fb;color:#0f3d5e;border-radius:99px;padding:5px 10px;font-weight:700;font-size:13px;cursor:pointer;min-height:32px;margin-left:4px}
+.mat.yt{display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:start;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.ytlite.small{border-radius:10px;overflow:hidden}
+.ytlite.small .play{width:44px;height:32px;font-size:16px}
+.mat.yt .ytcap{display:block;padding:0}
+.mat.yt .ytcap b{display:block;margin-bottom:4px}
+.mat.yt .ytcap a{display:inline-block;margin-top:6px}
+.mat.yt .plink{margin-left:0}
+.mat.yt .ytframe{grid-column:1/-1}
+@media(max-width:380px){.mat.yt{grid-template-columns:110px 1fr}}

@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100856">
+<link rel="stylesheet" href="style.css?v=202612100858">
 </head>
 <body>
 <div id="map"></div>
@@ -81,7 +81,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="common.js?v=202612100856"></script>
+<script src="common.js?v=202612100858"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
@@ -96,7 +96,7 @@ const gps = Smoother();
 /* ---------- εμφάνιση ---------- */
 function visible() {
   const q = norm($("#q").value.trim());
-  let v = places.filter(p => (filter === "all" || filter === "my" || p.cat === filter || (filter === "open" && openState(p)?.open)) && (!A11y.get("onlyAcc") || p.accessible) &&
+  let v = places.filter(p => (filter === "all" || filter === "my" || filter === "files" || p.cat === filter || (filter === "open" && openState(p)?.open)) && (!A11y.get("onlyAcc") || p.accessible) &&
     (!q || norm([p.name, p.name_en, p.where, p.where_en, p.desc, p.desc_en, CATS[p.cat].label, CATS[p.cat].en, p.tags,
                  ...(p.schedule || []).map(e => e.c + " " + e.p)].join(" ")).includes(q)));
   if (nearOn && me) v = v.slice().sort((a, b) => dist(me, a) - dist(me, b));
@@ -106,7 +106,7 @@ function visible() {
 
 function drawChips() {
   const used = Object.keys(CATS).filter(k => places.some(p => p.cat === k));
-  const extra = [...(catalog().size ? [["my", t("my")]] : []), ...(places.some(p => (p.open || []).length) ? [["open", t("openChip")]] : [])];
+  const extra = [...(catalog().size ? [["my", t("my")]] : []), ...(allFiles().length ? [["files", t("matChip")]] : []), ...(places.some(p => (p.open || []).length) ? [["open", t("openChip")]] : [])];
   $("#chips").innerHTML = [["all", t("all")], ...extra, ...used.map(k => [k, catLabel(k)])]
     .map(([k, l]) => `<button class="chip${filter === k ? " on" : ""}" data-k="${k}">${esc(l)}</button>`).join("");
 }
@@ -241,6 +241,34 @@ function hoursBlock(p) {
     ${groups.map(g => `<div class="srow${today >= g.from && today <= g.to ? " live" : ""}"><span class="st">${dayShort(g.from)}${g.to > g.from ? "–" + dayShort(g.to) : ""}</span><span class="sc">${esc(g.l)}</span></div>`).join("")}</details>`;
 }
 let hoursOpen = false;
+
+/* ---------- «Υλικό»: όλα τα συνημμένα όλων των σημείων σε μία λίστα ---------- */
+let filesView = null;
+const allFiles = () => places.flatMap(p => (p.files || []).filter(a => a && a.url).map(a => ({ ...a, place: p })));
+const FTABS = [["all", "tabAll"], ["pdf", "tabPdf"], ["link", "tabLink"], ["youtube", "tabYt"]];
+function renderFiles() {
+  const all = allFiles(), n = k => k === "all" ? all.length : all.filter(a => a.type === k).length;
+  $("#sheet").innerHTML = `<div class="card"><button class="back" data-fv="close">${t("back")}</button><h2>${t("matTitle")}</h2>
+    <div class="chips ftabs" style="padding-left:0">${FTABS.filter(([k]) => k === "all" || n(k)).map(([k, l]) =>
+      `<button class="chip${filesView.tab === k ? " on" : ""}" data-ftab="${k}" style="border:1px solid var(--line)">${t(l)} <small>${n(k)}</small></button>`).join("")}</div>
+    <input id="fvQ" type="search" class="stsel" placeholder="${t("matSearch")}" autocomplete="off" value="${esc(filesView.q)}">
+    <div id="fvList"></div></div>`;
+  drawFilesList();
+}
+function drawFilesList() {
+  const q = norm(filesView.q);
+  const L = allFiles().filter(a => (filesView.tab === "all" || a.type === filesView.tab) &&
+      (!q || norm([a.title, a.title_en, a.place.name, a.place.name_en, a.place.where].join(" ")).includes(q)))
+    .sort((a, b) => ({ pdf: 0, youtube: 1, link: 2 }[a.type] ?? 3) - ({ pdf: 0, youtube: 1, link: 2 }[b.type] ?? 3) || f(a.place, "name").localeCompare(f(b.place, "name"), CM.LANG, { numeric: true }) || f(a, "title").localeCompare(f(b, "title"), CM.LANG));
+  $("#fvList").innerHTML = `<div class="count">${tf("matN", { n: L.length })}</div>` + (L.length ? L.map((a, i) => {
+    const title = esc(f(a, "title")), pl = `<button class="plink" data-place="${esc(a.place.id)}">📍 ${esc(f(a.place, "name"))}</button>`;
+    if (a.type === "youtube" && a.yt) return `<div class="mat yt"><button class="ytlite small" data-yt="${esc(a.yt)}" aria-label="${t("playVideo")}: ${title}">
+        <img src="https://i.ytimg.com/vi/${esc(a.yt)}/mqdefault.jpg" alt="" loading="lazy"><span class="play" aria-hidden="true">▶</span></button>
+        <div class="ytcap"><span><b>${title}</b>${pl}</span><a href="${esc(a.url)}" target="_blank" rel="noopener">YouTube ↗</a></div></div>`;
+    return `<div class="mat"><a class="filelink" href="${esc(a.url)}" target="_blank" rel="noopener"><span class="fi" aria-hidden="true">${a.type === "pdf" ? "📄" : "🔗"}</span>
+      <span><b>${title}</b><small>${a.type === "pdf" ? t("pdf") : t("link")}</small></span></a>${pl}</div>`;
+  }).join("") : `<p class="empty">${t("matNone")}</p>`);
+}
 
 /* ---------- «Τα μαθήματά μου»: επιλογή μαθημάτων, σημερινά, εβδομάδα, ημερολόγιο ---------- */
 const MYKEY = "campusmap.mycourses";
@@ -393,7 +421,7 @@ function renderCard() {
   lastCard = Date.now();
 }
 
-const render = () => selected ? (routesView ? renderRoutes() : renderCard()) : myView ? renderMy() : renderList();
+const render = () => selected ? (routesView ? renderRoutes() : renderCard()) : myView ? renderMy() : filesView ? renderFiles() : renderList();
 function refresh() { drawChips(); drawMarkers(); render(); drawLine(); }
 
 function select(id, pan) {
@@ -664,7 +692,7 @@ $("#langBtn").addEventListener("click", () => setLang(CM.LANG === "el" ? "en" : 
 $("#q").addEventListener("input", () => { if (selected) { selected = null; if (navOn) stopNav(); } refresh(); $("#sheetBox").classList.remove("small"); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { const v = visible(); if (v.length === 1) select(v[0].id, true); e.target.blur(); } });
 $("#chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; filter = b.dataset.k; selected = null;
-  myView = filter === "my" ? { pick: mine.size === 0 } : null; routesView = null; refresh(); });
+  myView = filter === "my" ? { pick: mine.size === 0 } : null; filesView = filter === "files" ? { tab: "all", q: "" } : null; routesView = null; refresh(); });
 $("#nearBtn").addEventListener("click", () => {
   nearOn = !nearOn;
   $("#nearBtn").classList.toggle("on", nearOn); $("#nearBtn").setAttribute("aria-pressed", nearOn);
@@ -713,6 +741,11 @@ $("#sheet").addEventListener("click", async e => {
 });
 $("#sheet").addEventListener("click", e => {
   const g = e.target.closest("[data-go]"); if (g) { select(g.dataset.go, true); if (!navOn) startNav(); e.stopImmediatePropagation(); return; }
+  if (filesView) {
+    const tb = e.target.closest("[data-ftab]"); if (tb) { filesView.tab = tb.dataset.ftab; renderFiles(); e.stopImmediatePropagation(); return; }
+    const pb = e.target.closest("[data-place]"); if (pb) { select(pb.dataset.place, true); e.stopImmediatePropagation(); return; }
+    if (e.target.closest('[data-fv="close"]')) { filesView = null; filter = "all"; refresh(); e.stopImmediatePropagation(); return; }
+  }
   const b = e.target.closest("[data-my]"); if (!b || !myView) return; e.stopImmediatePropagation();
   const a = b.dataset.my;
   if (a === "close") { myView = null; filter = "all"; refresh(); }
@@ -726,7 +759,8 @@ $("#sheet").addEventListener("click", e => {
 }, true);
 $("#sheet").addEventListener("change", e => { const k = e.target.dataset && e.target.dataset.key; if (!k) return;
   if (e.target.checked) mine.add(k); else mine.delete(k); saveMine(); const c = $("#mySel"); if (c) c.textContent = tf("mySel", { n: mine.size }); });
-$("#sheet").addEventListener("input", e => { if (e.target.id === "myQ" && myView) { myView.q = e.target.value; drawPickList(); } });
+$("#sheet").addEventListener("input", e => { if (e.target.id === "myQ" && myView) { myView.q = e.target.value; drawPickList(); }
+  if (e.target.id === "fvQ" && filesView) { filesView.q = e.target.value; drawFilesList(); } });
 $("#sheet").addEventListener("toggle", e => { if (e.target.id === "myWeek") myWeekOpen = e.target.open; if (e.target.classList && e.target.classList.contains("hours")) hoursOpen = e.target.open; }, true);
 $("#sheet").addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("sched")) schedOpen = e.target.open; }, true);
 $("#sheet").addEventListener("keydown", e => { const it = e.target.closest(".item"); if (!it || (e.key !== "Enter" && e.key !== " ") || e.target.closest("button")) return;

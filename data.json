@@ -1025,6 +1025,29 @@
       "accessible": true,
       "where_en": "1st Floor",
       "photo": "photos/ekdotirio-eisitirion-karton-emu-gvf4.jpg"
+    },
+    {
+      "id": "gymnastirio-dipae-0qf",
+      "lat": 40.659086,
+      "lng": 22.812172,
+      "name": "Γυμναστήριο ΔΙΠΑΕ",
+      "cat": "building",
+      "tags": "BasketBall, VoleyBall",
+      "accessible": true,
+      "name_en": "IHU Gym",
+      "photo": "photos/gymnastirio-dipae-0qf-uftc.jpg",
+      "photos": [
+        "photos/gymnastirio-dipae-0qf-z7pf.jpg",
+        "photos/gymnastirio-dipae-0qf-0kv3.jpg"
+      ],
+      "files": [
+        {
+          "type": "link",
+          "title": "Πληροφορίες",
+          "title_en": "Information",
+          "url": "https://www.ihu.gr/monades/athlitismos-gymnastirio#home"
+        }
+      ]
     }
   ]
 }

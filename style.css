@@ -296,3 +296,5 @@ html.is-offline .offbar{display:block}
 html.a-contrast .star.on{color:#b35c00}
 
 .btns.topbtns{margin:6px 0 12px}
+.btns.endbtns{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.btns.endbtns:empty{display:none}

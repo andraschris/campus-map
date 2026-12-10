@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612101256">
+<link rel="stylesheet" href="style.css?v=202612101301">
 </head>
 <body>
 <div id="map"></div>
@@ -93,7 +93,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="common.js?v=202612101256"></script>
+<script src="common.js?v=202612101301"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
@@ -449,11 +449,13 @@ function renderCard() {
       <a class="btn" href="${L2.waze}" target="_blank" rel="noopener">Waze</a>
       <button class="btn" id="shareBtn">${t("share")}</button>
       <button class="btn" id="qrBtn">▦ ${t("qr")}</button>
+    </div>${hoursBlock(p)}${schedBlock(p)}${close ? "" : photoBlock(p)}${filesBlock(p)}
+    <div class="btns endbtns">
       ${Voice.supported ? `<button class="btn wide" id="readBtn">${reading ? t("stopRead") : t("readAloud")}</button>` : ""}
       ${api ? `<button class="btn wide" id="routesBtn">${t("routes")}</button>` : ""}
       ${api && !rec ? `<button class="btn wide" id="recBtn">${t("recStart")}</button>` : ""}
       ${api && drafts().some(d => d.place_id === p.id) ? `<button class="btn wide" id="draftBtn">${t("recDraft")}</button>` : ""}
-    </div>${hoursBlock(p)}${schedBlock(p)}${close ? "" : photoBlock(p)}${filesBlock(p)}</div>`;
+    </div></div>`;
   lastCard = Date.now();
 }
 
@@ -728,7 +730,11 @@ $("#langBtn").addEventListener("click", () => setLang(CM.LANG === "el" ? "en" : 
 $("#q").addEventListener("input", () => { if (selected) { selected = null; if (navOn) stopNav(); } refresh(); $("#sheetBox").classList.remove("small"); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { const v = visible(); if (v.length === 1) select(v[0].id, true); e.target.blur(); } });
 $("#chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; filter = b.dataset.k; selected = null;
-  myView = filter === "my" ? { pick: mine.size === 0 } : null; filesView = filter === "files" ? { tab: "all", q: "" } : null; routesView = null; refresh(); });
+  myView = filter === "my" ? { pick: mine.size === 0 } : null; filesView = filter === "files" ? { tab: "all", q: "" } : null; routesView = null; refresh();
+  /* οι προβολές «Υλικό» και «Τα μαθήματά μου» ζουν στο φύλλο: αν είναι κατεβασμένο ή κλειστό, το ανοίγουμε ώστε να φανεί η λίστα */
+  const box = $("#sheetBox");
+  if (myView || filesView) { box.classList.remove("small"); if (drawer.closed) drawer.open(); }
+  $("#sheet").scrollTop = 0; });
 $("#nearBtn").addEventListener("click", () => {
   nearOn = !nearOn;
   $("#nearBtn").classList.toggle("on", nearOn); $("#nearBtn").setAttribute("aria-pressed", nearOn);

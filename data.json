@@ -851,7 +851,18 @@
       "cat": "hall",
       "accessible": true,
       "photo": "photos/amfitheatro-pliroforikis-or6-pr1t.jpg",
-      "where": "Κτίριο Ήρων, ισόγειο"
+      "where": "Κτίριο Ήρων, ισόγειο",
+      "schedule": [
+        {
+          "d": 2,
+          "s": "11:00",
+          "e": "14:00",
+          "c": "ΘΕΩΡΙΑ ΠΙΘΑΝ-Θ",
+          "p": "ΠΑΠΑΔΟΠΟΥΛΟΥ ΦΩΤ.",
+          "sem": "Γ'"
+        }
+      ],
+      "tags": "ΑΜΦ.ΠΛ., Αμφιθέατρο Πληροφορικής"
     },
     {
       "id": "kentro-diktyoy-jev",
@@ -986,7 +997,7 @@
       "lat": 40.656978,
       "lng": 22.802486,
       "name": "WC 300",
-      "cat": "other",
+      "cat": "wc",
       "where": "1ος όροφος",
       "name_en": "WC 300",
       "where_en": "1st Floor",
@@ -997,7 +1008,7 @@
       "lat": 40.655516,
       "lng": 22.803356,
       "name": "WC 47",
-      "cat": "other",
+      "cat": "wc",
       "where": "1ος όροφος",
       "lift": true,
       "name_en": "WC 47",

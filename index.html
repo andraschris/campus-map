@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100646">
+<link rel="stylesheet" href="style.css?v=202612100654">
 </head>
 <body>
 <div id="map"></div>
@@ -75,7 +75,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="common.js?v=202612100646"></script>
+<script src="common.js?v=202612100654"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
@@ -166,7 +166,7 @@ function nowBlock(p) {
   if (d < 1 || d > 5) return "";
   const today = S.filter(e => e.d === d);
   const cur = today.find(e => e.s <= m && m < e.e);
-  if (cur) return `<div class="nowbox busy"><span class="dotlive" aria-hidden="true"></span><div><b>${t("nowBusy")}: ${esc(cur.c)}</b><small>${esc(cur.p)} · ${cur.s}–${cur.e}</small></div></div>`;
+  if (cur) return `<div class="nowbox busy"><span class="dotlive" aria-hidden="true"></span><div><b>${t("nowBusy")}: ${esc(cur.c)}</b><small>${esc(cur.p)} · ${cur.s}–${cur.e}${cur.n ? " · ℹ " + esc(cur.n) : ""}</small></div></div>`;
   const nx = today.find(e => e.s > m);
   return `<div class="nowbox free"><span class="dotlive" aria-hidden="true"></span><div><b>${t("freeNow")}</b><small>${nx ? tf("nextAt", { t: nx.s }) + ": " + esc(nx.c) : t("freeRest")}</small></div></div>`;
 }
@@ -175,9 +175,10 @@ function schedBlock(p) {
   const td = new Date().getDay(), m = hm(new Date());
   const days = [1, 2, 3, 4, 5].filter(d => S.some(e => e.d === d));
   return `<details class="sched"${schedOpen ? " open" : ""}><summary>${t("sched")} <small>${tf("schedN", { n: S.length })}</small></summary>
+    ${f(p, "sched_note") ? `<p class="snote top">ℹ ${esc(f(p, "sched_note"))}</p>` : ""}
     ${days.map(d => `<div class="sday${d === td ? " today" : ""}"><div class="sdh">${t("days")[d]}${d === td ? ` · ${t("today")}` : ""}</div>
       ${S.filter(e => e.d === d).map(e => `<div class="srow${d === td && e.s <= m && m < e.e ? " live" : ""}"><span class="st">${e.s}–${e.e}</span>
-        <span class="sc"><b>${esc(e.c)}</b><small>${esc(e.p)}${e.sem ? " · " + esc(e.sem) + " " + t("semShort") : ""}</small></span></div>`).join("")}</div>`).join("")}
+        <span class="sc"><b>${esc(e.c)}</b><small>${esc(e.p)}${e.sem ? " · " + esc(e.sem) + " " + t("semShort") : ""}</small>${e.n ? `<em class="snote">ℹ ${esc(e.n)}</em>` : ""}</span></div>`).join("")}</div>`).join("")}
     ${data.settings.scheduleNote ? `<p class="small-note">${esc(f(data.settings, "scheduleNote"))}</p>` : ""}</details>`;
 }
 let schedOpen = false;

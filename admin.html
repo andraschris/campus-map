@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0f3d5e">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100646">
+<link rel="stylesheet" href="style.css?v=202612100654">
 <style>
 .leaflet-top{top:calc(var(--st) + 168px)}
 .hint small{font-weight:500;opacity:.85}
@@ -31,6 +31,14 @@ label.en::before{content:"EN · ";font-weight:800}
 .att .row select{flex:1}
 .att .row .btn{flex:none;min-height:42px}
 .att .fname{flex:1;font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.schedset summary{cursor:pointer;padding:8px 0;min-height:40px}
+.schedset summary span{color:var(--mute);font-size:14px}
+.sch{border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0;display:grid;gap:8px}
+.sch.bad{border-color:#c62828;background:#fdecea}
+.sch .row{display:flex;gap:6px;align-items:center}
+.sch .row select{flex:1.2}.sch .row input[type=time]{flex:1;min-width:0}
+.sch .row .btn{flex:none;min-height:42px}
+.sch .warn{color:#b42318;font-size:13px;font-weight:700}
 @media(min-width:820px){.sheet,.sheet.small,.sheet.big{top:calc(var(--st) + 168px)}.leaflet-top{top:var(--st)}}
 .tools{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
 .tools .iconbtn{height:42px;font-size:14px}
@@ -115,6 +123,16 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
       <p class="small-note">PDF έως 10 MB, βίντεο YouTube ή οποιοσδήποτε σύνδεσμος. Κάθε συνημμένο χρειάζεται τίτλο.</p>
     </fieldset>
     <input type="file" id="fPdf" accept="application/pdf,.pdf" hidden>
+
+    <details class="accset schedset" id="schedBox">
+      <summary><b>📅 Πρόγραμμα αίθουσας</b> <span id="schedCount"></span></summary>
+      <label for="fSchedNote">Σημείωση για το πρόγραμμα (φαίνεται στους χρήστες)</label>
+      <input id="fSchedNote" maxlength="200" placeholder="π.χ. Από 15/12 η Τετάρτη μεταφέρεται στην 311">
+      <label for="fSchedNoteEn" class="en">Timetable note (English)</label>
+      <input id="fSchedNoteEn" maxlength="200">
+      <div id="schList"></div>
+      <button class="btn wide" type="button" id="schAdd">+ Προσθήκη μαθήματος</button>
+    </details>
     <div class="btns"><button class="btn" type="button" id="cancelBtn">Άκυρο</button><button class="btn dark" type="submit">Αποθήκευση</button></div>
   </form>
 </dialog>
@@ -148,7 +166,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="common.js?v=202612100646"></script>
+<script src="common.js?v=202612100654"></script>
 <script>
 {
 const { CATS, DATA_FILE, $, esc, ls, toast, norm, normalize, newId, makeMap, icon, tipOffset, meIcon, Smoother, sheetDrag } = CM;
@@ -329,6 +347,34 @@ $("#fPdf").addEventListener("change", e => {
   drawAtts();
 });
 
+/* --- πρόγραμμα αίθουσας: μαθήματα με μέρα, ώρες, καθηγητή, εξάμηνο και σημείωση --- */
+const DAYN = ["", "Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο"];
+let sch = [];
+const schOverlap = () => { const bad = new Set();
+  sch.forEach((a, i) => sch.forEach((b, j) => { if (i < j && a.d === b.d && a.s && a.e && b.s && b.e && a.s < b.e && b.s < a.e) { bad.add(i); bad.add(j); } }));
+  return bad; };
+function drawSched() {
+  const bad = schOverlap();
+  $("#schedCount").textContent = sch.length ? `· ${sch.length} μαθήματα` : "· κανένα μάθημα";
+  $("#schList").innerHTML = sch.map((e, i) => `<div class="sch${bad.has(i) || (e.s && e.e && e.s >= e.e) ? " bad" : ""}" data-i="${i}">
+    <div class="row"><select data-k="d" aria-label="Ημέρα">${DAYN.slice(1).map((n, k) => `<option value="${k + 1}"${e.d === k + 1 ? " selected" : ""}>${n}</option>`).join("")}</select>
+      <input type="time" data-k="s" value="${esc(e.s || "")}" step="900" aria-label="Έναρξη"><input type="time" data-k="e" value="${esc(e.e || "")}" step="900" aria-label="Λήξη">
+      <button class="btn red" type="button" data-sdel="${i}" aria-label="Διαγραφή μαθήματος">✕</button></div>
+    <input data-k="c" placeholder="Μάθημα *" maxlength="90" value="${esc(e.c || "")}">
+    <div class="row"><input data-k="p" placeholder="Καθηγητής/τρια" maxlength="60" value="${esc(e.p || "")}" style="flex:2"><input data-k="sem" placeholder="Εξάμ." maxlength="8" value="${esc(e.sem || "")}" style="flex:1"></div>
+    <input data-k="n" placeholder="Σημείωση (π.χ. ακυρώνεται 15/12)" maxlength="140" value="${esc(e.n || "")}">
+    ${bad.has(i) ? `<div class="warn">Συμπίπτει χρονικά με άλλο μάθημα της ίδιας μέρας</div>` : e.s && e.e && e.s >= e.e ? `<div class="warn">Η λήξη πρέπει να είναι μετά την έναρξη</div>` : ""}
+  </div>`).join("");
+}
+$("#schAdd").addEventListener("click", () => { const last = sch[sch.length - 1];
+  sch.push({ d: last ? last.d : 1, s: last ? last.e : "09:00", e: "", c: "", p: "", sem: "" }); drawSched();
+  const rows = $("#schList").querySelectorAll(".sch"); rows[rows.length - 1].querySelector('[data-k="c"]').focus(); });
+$("#schList").addEventListener("input", e => { const row = e.target.closest(".sch"), k = e.target.dataset.k; if (!row || !k || k === "d") return; sch[+row.dataset.i][k] = e.target.value; });
+$("#schList").addEventListener("change", e => { const row = e.target.closest(".sch"), k = e.target.dataset.k; if (!row || !k) return;
+  sch[+row.dataset.i][k] = k === "d" ? +e.target.value : e.target.value; if (k === "d" || k === "s" || k === "e") drawSched(); });
+$("#schList").addEventListener("click", e => { const b = e.target.closest("[data-sdel]"); if (!b) return;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Σίγουρα;"; return; } sch.splice(+b.dataset.sdel, 1); drawSched(); });
+
 function openForm(p) {
   editId = p ? p.id : null;
   phs = [p?.photo || null, ...(p?.photos || [])].slice(0, 3).concat([null, null, null]).slice(0, 3).map(cur => ({ cur, blob: null, url: null, remove: false }));
@@ -338,7 +384,10 @@ function openForm(p) {
   $("#fHours").value = p?.hours || ""; $("#fDesc").value = p?.desc || ""; $("#fTags").value = p?.tags || ""; $("#fAcc").checked = !!p?.accessible;
   $("#fNameEn").value = p?.name_en || ""; $("#fWhereEn").value = p?.where_en || ""; $("#fHoursEn").value = p?.hours_en || ""; $("#fDescEn").value = p?.desc_en || "";
   $("#fLift").checked = !!p?.lift; $("#fWc").checked = !!p?.wc; $("#fAccNote").value = p?.acc_note || ""; $("#fAccNoteEn").value = p?.acc_note_en || "";
-  drawPhotoBox(); drawAtts(); $("#dlg").showModal();
+  sch = (p?.schedule || []).map(e => ({ ...e }));
+  $("#fSchedNote").value = p?.sched_note || ""; $("#fSchedNoteEn").value = p?.sched_note_en || "";
+  $("#schedBox").open = false;
+  drawPhotoBox(); drawAtts(); drawSched(); $("#dlg").showModal();
 }
 $("#cancelBtn").addEventListener("click", () => { $("#dlg").close(); pending = null; });
 $("#form").addEventListener("submit", e => {
@@ -348,6 +397,12 @@ $("#form").addEventListener("submit", e => {
     accessible: $("#fAcc").checked, lift: $("#fLift").checked, wc: $("#fWc").checked, acc_note: v("#fAccNote"), acc_note_en: v("#fAccNoteEn"),
     name_en: v("#fNameEn"), where_en: v("#fWhereEn"), hours_en: v("#fHoursEn"), desc_en: v("#fDescEn") };
   if (!fields.name) return;
+  /* έλεγχος προγράμματος */
+  for (const [i, e] of sch.entries()) {
+    const n = `Πρόγραμμα, μάθημα ${i + 1}: `;
+    if (!(e.c || "").trim()) { $("#schedBox").open = true; return toast(n + "λείπει το όνομα του μαθήματος", 4000); }
+    if (!e.s || !e.e || e.s >= e.e) { $("#schedBox").open = true; return toast(n + "ελέγξτε τις ώρες", 4000); }
+  }
   /* έλεγχος συνημμένων πριν από οτιδήποτε άλλο */
   for (const [i, a] of atts.entries()) {
     const n = `Συνημμένο ${i + 1}: `;
@@ -385,6 +440,14 @@ $("#form").addEventListener("submit", e => {
     return o;
   });
   if (files.length) p.files = files; else delete p.files;
+
+  /* πρόγραμμα αίθουσας */
+  const schedule = sch.map(e => { const o = { d: +e.d, s: e.s, e: e.e, c: e.c.trim(), p: (e.p || "").trim(), sem: (e.sem || "").trim() };
+    if ((e.n || "").trim()) o.n = e.n.trim(); return o; }).sort((a, b) => a.d - b.d || a.s.localeCompare(b.s));
+  if (schedule.length) p.schedule = schedule; else delete p.schedule;
+  const sn = v("#fSchedNote"), sne = v("#fSchedNoteEn");
+  if (sn) p.sched_note = sn; else delete p.sched_note;
+  if (sne) p.sched_note_en = sne; else delete p.sched_note_en;
 
   push(msg);
   const keep = new Set([p.photo, ...(p.photos || []), ...(p.files || []).filter(a => a.type === "pdf").map(a => a.url)]);

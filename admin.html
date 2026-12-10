@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0f3d5e">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100856">
+<link rel="stylesheet" href="style.css?v=202612100903">
 <style>
 .leaflet-top{top:calc(var(--st) + 168px)}
 .hint small{font-weight:500;opacity:.85}
@@ -56,6 +56,16 @@ label.en::before{content:"EN · ";font-weight:800}
 .stbl td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;cursor:pointer}
 .stbl tr.on td{background:#fff4ea;font-weight:700}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.fbsum{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin:10px 0}
+.fbavg{text-align:center}.fbavg b{display:block;font-size:38px;line-height:1}.fbavg small{color:var(--mute);font-size:13px}
+.fbst{color:#f5a623;letter-spacing:1px}
+.fbd{display:grid;grid-template-columns:28px 1fr 30px;gap:6px;align-items:center;font-size:13px}
+.fbbar{height:8px;background:var(--soft);border-radius:9px;overflow:hidden}.fbbar i{display:block;height:100%;background:#f5a623}
+.fbitem{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.fbitem.new{border-color:#f5c48a;background:#fffaf2}
+.fbhead{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.fbhead small{color:var(--mute)}
+.fbitem p{margin:6px 0;white-space:pre-line}
+.fbact{display:flex;gap:6px;justify-content:flex-end}.fbact .btn{min-height:36px;font-size:13px;padding:4px 10px}
 @media(min-width:820px){.sheet,.sheet.small,.sheet.big{top:calc(var(--st) + 168px)}.leaflet-top{top:var(--st)}}
 .tools{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
 .tools .iconbtn{height:42px;font-size:14px}
@@ -77,6 +87,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
     <button class="iconbtn pri" id="addHere">+ Στη θέση μου</button>
     <button class="iconbtn pri" id="addTap">+ Σημείο στον χάρτη</button>
     <button class="iconbtn" id="statsBtn">📊 Στατιστικά</button>
+    <button class="iconbtn" id="fbBtn">⭐ Αξιολογήσεις</button>
     <button class="iconbtn" id="routesAdmBtn">🧭 Διαδρομές</button>
     <button class="iconbtn" id="settingsBtn">Ρυθμίσεις</button>
     <a class="iconbtn" href="./" target="_blank" rel="noopener" style="display:flex;align-items:center;text-decoration:none">Προβολή χρήστη</a>
@@ -194,14 +205,14 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="common.js?v=202612100856"></script>
+<script src="common.js?v=202612100903"></script>
 <script>
 {
 const { CATS, DATA_FILE, $, esc, ls, toast, norm, normalize, newId, makeMap, icon, tipOffset, meIcon, Smoother, sheetDrag } = CM;
 const KEY = "campusmap.admin.v1";
 const EN = ["name", "where", "hours", "desc"];
 
-let gh = ls.get(KEY), sha = null, data = null, map = null, layer = null, selected = null, editId = null, pending = null, adding = false;
+let gh = ls.get(KEY), sha = null, data = null, map = null, layer = null, selected = null, editId = null, pending = null, adding = false, fbv = null;
 let phs = [], atts = [];                              // φωτογραφίες (3 θέσεις) και συνημμένα της φόρμας
 const localPhotos = {};                               // προεπισκόπηση μέχρι να δημοσιευτεί η φωτογραφία
 const photoSrc = path => localPhotos[path] || path;
@@ -280,6 +291,7 @@ function drawMarkers() {
   }
 }
 function render() {
+  if (fbv) return renderFb();
   if (stv) return renderStats();
   if (radm) return renderRoutesAdmin();
   if (selected) {
@@ -575,6 +587,7 @@ const drawer = CM.sheetDrawer ? CM.sheetDrawer($("#sheetBox")) : { closed: false
 sheetDrag($("#sheetBox"), $("#grip"), () => { const s = $("#sheetBox");
   if (s.classList.contains("small")) s.classList.remove("small"); else if (s.classList.contains("big")) s.classList.replace("big", "small"); else s.classList.add("big"); });
 $("#sheet").addEventListener("click", e => {
+  if (fbv) return fbClick(e);
   if (stv) return statsClick(e);
   if (radm) return routesAdminClick(e);
   const it = e.target.closest(".item"); if (it) return select(it.dataset.id);
@@ -618,7 +631,7 @@ $("#routesAdmBtn").addEventListener("click", async () => {
   openRoutesAdm();
 });
 let afterLogin = null;
-function openRoutesAdm() { stv = null; radm = { tab: "pending", items: null }; selected = null; loadRoutesAdmin(); }
+function openRoutesAdm() { stv = null; fbv = null; radm = { tab: "pending", items: null }; selected = null; loadRoutesAdmin(); }
 $("#sbCancel").addEventListener("click", () => $("#sbDlg").close());
 $("#sbForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -689,7 +702,7 @@ $("#statsBtn").addEventListener("click", () => {
   if (!ls.get(SBKEY)) { afterLogin = openStats; $("#sbDlg").showModal(); return; }
   openStats();
 });
-function openStats() { radm = null; selected = null; stv = { period: "30d", place: "", rows: null }; loadStats(); if (drawer.closed) drawer.open(); }
+function openStats() { fbv = null; radm = null; selected = null; stv = { period: "30d", place: "", rows: null }; loadStats(); if (drawer.closed) drawer.open(); }
 async function loadStats() {
   stv.rows = null; stv.error = null; render();
   const { from, to } = statsRange(stv.period), fn = stv.period === "12m" ? "stats_monthly" : "stats_daily";
@@ -752,6 +765,65 @@ function statsClick(e) {
   }
 }
 $("#sheet").addEventListener("change", e => { if (stv && e.target.id === "stPlace") { stv.place = e.target.value; render(); } });
+
+/* ---------- αξιολογήσεις της εφαρμογής από τους χρήστες ---------- */
+
+$("#fbBtn").addEventListener("click", () => {
+  if (!data.settings.routesUrl || !data.settings.routesKey) { toast("Βάλτε πρώτα URL και publishable key του Supabase στις Ρυθμίσεις", 5000); return; }
+  if (!ls.get(SBKEY)) { afterLogin = openFb; $("#sbDlg").showModal(); return; }
+  openFb();
+});
+function openFb() { stv = null; radm = null; selected = null; fbv = { filter: "all", rows: null }; loadFb(); if (drawer.closed) drawer.open(); }
+async function loadFb() {
+  fbv.rows = null; fbv.error = null; render();
+  try { fbv.rows = await sb("feedback?select=*&order=created_at.desc&limit=1000"); }
+  catch (e) {
+    if (e.message === "login") { fbv = null; render(); afterLogin = openFb; $("#sbDlg").showModal(); return; }
+    fbv.error = e.message === "HTTP 404" ? "Δεν βρέθηκε ο πίνακας αξιολογήσεων – τρέξτε το supabase-feedback.sql στο Supabase." : e.message;
+  }
+  render();
+}
+const starsTxt = n => "★".repeat(n) + "☆".repeat(5 - n);
+function renderFb() {
+  const v = fbv; let body;
+  if (v.error) body = `<p class="empty">${esc(v.error)}</p>`;
+  else if (!v.rows) body = `<p class="empty">Φόρτωση…</p>`;
+  else {
+    const R = v.rows, n = R.length, avg = n ? R.reduce((a, r) => a + r.rating, 0) / n : 0;
+    const dist = [5, 4, 3, 2, 1].map(k => [k, R.filter(r => r.rating === k).length]);
+    const list = R.filter(r => v.filter === "all" || (v.filter === "new" && r.status === "new") || (v.filter === "comment" && r.comment) || (v.filter === "low" && r.rating <= 2));
+    const chip = (k, l) => `<button class="chip${v.filter === k ? " on" : ""}" data-fbf="${k}" style="border:1px solid var(--line)">${l}</button>`;
+    body = `<div class="fbsum"><div class="fbavg"><b>${n ? avg.toFixed(1).replace(".", ",") : "–"}</b><span class="fbst">${starsTxt(Math.round(avg))}</span><small>${n} αξιολογήσεις</small></div>
+      <div class="fbdist">${dist.map(([k, c]) => `<div class="fbd"><span>${k}★</span><div class="fbbar"><i style="width:${n ? c / n * 100 : 0}%"></i></div><span>${c}</span></div>`).join("")}</div></div>
+      <div class="chips" style="padding-left:0">${chip("all", "Όλες")}${chip("new", `Νέες (${R.filter(r => r.status === "new").length})`)}${chip("comment", "Με σχόλιο")}${chip("low", "1–2 ★")}</div>
+      ${list.length ? list.map(r => `<div class="fbitem${r.status === "new" ? " new" : ""}" data-fid="${r.id}">
+        <div class="fbhead"><span class="fbst">${starsTxt(r.rating)}</span><small>${new Date(r.created_at).toLocaleString("el-GR", { dateStyle: "short", timeStyle: "short" })} · ${r.src === "app" ? "εφαρμογή" : "web"}${r.lang === "en" ? " · EN" : ""}</small></div>
+        ${r.comment ? `<p>${esc(r.comment)}</p>` : `<p class="small-note" style="margin:4px 0">Χωρίς σχόλιο</p>`}
+        <div class="fbact">${r.status === "new" ? `<button class="btn" data-fa="read">✓ Διαβάστηκε</button>` : ""}<button class="btn red" data-fa="del">🗑</button></div></div>`).join("")
+        : `<p class="empty">Καμία αξιολόγηση${v.filter !== "all" ? " σε αυτό το φίλτρο" : " ακόμη"}.</p>`}
+      <div class="btns"><button class="btn" data-fa="csv">⬇ Εξαγωγή CSV</button><button class="btn" data-fa="reload">↻ Ανανέωση</button></div>`;
+  }
+  $("#sheet").innerHTML = `<div class="card"><button class="back" data-fa="close">← Πίσω στα σημεία</button><h2>⭐ Αξιολογήσεις εφαρμογής</h2>${body}</div>`;
+}
+async function fbClick(e) {
+  const fc = e.target.closest("[data-fbf]"); if (fc) { fbv.filter = fc.dataset.fbf; return render(); }
+  const b = e.target.closest("[data-fa]"); if (!b) return;
+  const a = b.dataset.fa, item = b.closest("[data-fid]"), id = item && item.dataset.fid;
+  if (a === "close") { fbv = null; return refresh(); }
+  if (a === "reload") return loadFb();
+  if (a === "csv") {
+    const lines = ["ημερομηνία;αστέρια;σχόλιο;πηγή;γλώσσα;κατάσταση", ...(fbv.rows || []).map(r => [new Date(r.created_at).toLocaleString("el-GR"), r.rating,
+      '"' + (r.comment || "").replace(/"/g, '""').replace(/\r?\n/g, " ") + '"', r.src, r.lang || "", r.status === "new" ? "νέα" : "διαβάστηκε"].join(";"))];
+    const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const l = document.createElement("a"); l.href = URL.createObjectURL(blob); l.download = `axiologiseis-${ymd(new Date())}.csv`; document.body.appendChild(l); l.click(); l.remove(); return;
+  }
+  try {
+    if (a === "read") { await sb(`feedback?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "read" }) }); fbv.rows.find(r => String(r.id) === id).status = "read"; }
+    if (a === "del") { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Σίγουρα;"; return; }
+      await sb(`feedback?id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }); fbv.rows = fbv.rows.filter(r => String(r.id) !== id); }
+    render();
+  } catch (err) { toast(err.message === "login" ? "Η σύνδεση έληξε – συνδεθείτε ξανά" : "Σφάλμα: " + err.message, 4500); }
+}
 
 /* ---------- εκκίνηση ---------- */
 async function start() {

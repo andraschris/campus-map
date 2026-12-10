@@ -42,6 +42,10 @@ window.CM = (() => {
       install: "📲 Εγκατάσταση εφαρμογής", installIos: "Για εγκατάσταση: πατήστε Κοινοποίηση ⬆︎ και «Προσθήκη στην οθόνη Αφετηρίας».", later: "Όχι τώρα",
       matChip: "📎 Υλικό", matTitle: "📎 Όλο το υλικό", tabAll: "Όλα", tabPdf: "📄 PDF", tabLink: "🔗 Σύνδεσμοι", tabYt: "▶ Βίντεο",
       matSearch: "Αναζήτηση τίτλου ή σημείου…", matNone: "Δεν βρέθηκε υλικό.", matN: "{n} στοιχεία", openRes: "Άνοιγμα", placeOf: "Σημείο",
+      fbOpen: "⭐ Αξιολογήστε την εφαρμογή", fbTitle: "Πώς σας φαίνεται η εφαρμογή;", fbStars: "Βαθμολογία", fbStar: ["", "1 αστέρι – Κακή", "2 αστέρια – Μέτρια", "3 αστέρια – Καλή", "4 αστέρια – Πολύ καλή", "5 αστέρια – Εξαιρετική"],
+      fbComment: "Σχόλιο (προαιρετικό)", fbPh: "Τι σας άρεσε, τι λείπει, τι να βελτιώσουμε…", fbPrivacy: "Η αξιολόγηση είναι ανώνυμη. Μη γράφετε προσωπικά στοιχεία.",
+      fbSend: "Αποστολή", fbCancel: "Άκυρο", fbThanks: "Ευχαριστούμε για την αξιολόγηση!", fbFail: "Η αποστολή απέτυχε. Δοκιμάστε ξανά όταν έχετε σύνδεση.", fbPick: "Επιλέξτε αστέρια",
+      fbAsk: "Σας βοήθησε η εφαρμογή;", fbOff: "Η αξιολόγηση δεν είναι διαθέσιμη ακόμη.",
       destIs: "Ο προορισμός είναι", arrivedBldg: "Φτάσατε στο κτίριο", goFloor: "Ο προορισμός είναι {f}",
       sayWhere: "Ο προορισμός βρίσκεται: {w}.", sayNearFloor: "Είστε πολύ κοντά. Ο προορισμός βρίσκεται: {w}.", sayArrivedBldg: "Φτάσατε στο κτίριο. Ο προορισμός, {n}, είναι {f}.",
       voiceGuide: "Φωνητική καθοδήγηση", on: "Ναι", off: "Όχι", qr: "Εμφάνιση QR code", qrHint: "Σκανάρετε με την κάμερα του κινητού για να ανοίξει αυτό το σημείο",
@@ -92,6 +96,10 @@ window.CM = (() => {
       install: "📲 Install app", installIos: "To install: tap Share ⬆︎ and “Add to Home Screen”.", later: "Not now",
       matChip: "📎 Materials", matTitle: "📎 All materials", tabAll: "All", tabPdf: "📄 PDF", tabLink: "🔗 Links", tabYt: "▶ Videos",
       matSearch: "Search title or place…", matNone: "No materials found.", matN: "{n} items", openRes: "Open", placeOf: "Place",
+      fbOpen: "⭐ Rate the app", fbTitle: "How do you like the app?", fbStars: "Rating", fbStar: ["", "1 star – Poor", "2 stars – Fair", "3 stars – Good", "4 stars – Very good", "5 stars – Excellent"],
+      fbComment: "Comment (optional)", fbPh: "What you liked, what is missing, what to improve…", fbPrivacy: "Feedback is anonymous. Please do not include personal data.",
+      fbSend: "Send", fbCancel: "Cancel", fbThanks: "Thank you for your feedback!", fbFail: "Sending failed. Please try again when online.", fbPick: "Choose stars",
+      fbAsk: "Did the app help you?", fbOff: "Rating is not available yet.",
       destIs: "Destination", arrivedBldg: "You have reached the building", goFloor: "The destination is {f}",
       sayWhere: "The destination is at: {w}.", sayNearFloor: "You are very close. The destination is at: {w}.", sayArrivedBldg: "You have reached the building. {n} is {f}.",
       voiceGuide: "Voice guidance", on: "On", off: "Off", qr: "Show QR code", qrHint: "Scan with a phone camera to open this place",
@@ -382,6 +390,15 @@ window.CM = (() => {
     };
   }
 
+  /* ---------- αξιολόγηση εφαρμογής (ανώνυμη) ---------- */
+  async function sendFeedback(settings, rating, comment) {
+    const url = (settings.routesUrl || "").replace(/\/+$/, ""), key = settings.routesKey;
+    if (!url || !key) throw new Error("off");
+    const r = await fetch(`${url}/rest/v1/feedback`, { method: "POST", headers: { apikey: key, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ rating, comment: comment || null, lang: LANG, src: window.CampusApp ? "app" : "web" }) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+  }
+
   /* ---------- ρυθμίσεις προσβασιμότητας (ανά συσκευή) ---------- */
   const A11y = (() => {
     const KEY = "campusmap.a11y";
@@ -473,5 +490,5 @@ window.CM = (() => {
 
   return { DEFAULTS, DATA_FILE, ARRIVE_M, NEAR_M, MAX_ZOOM, CATS, get LANG() { return LANG; }, t, tf, f, setLang, applyI18n, catLabel,
     BASEMAPS, $, esc, ls, toast, dist, bearing, compass, turn, fmt, norm, Smoother, normalize, newId, loadPublic, makeMap, pinSize, icon, tipOffset, meIcon,
-    isApp: !!window.CampusApp, Heading, Voice, Wake, A11y, qrSvg, qrPng, pathLength, simplify, routesApi, statsApi, mapLinks, sheetDrag, sheetDrawer, isIOS, isAndroid };
+    isApp: !!window.CampusApp, Heading, Voice, Wake, A11y, qrSvg, qrPng, pathLength, simplify, routesApi, statsApi, sendFeedback, mapLinks, sheetDrag, sheetDrawer, isIOS, isAndroid };
 })();

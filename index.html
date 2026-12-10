@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100858">
+<link rel="stylesheet" href="style.css?v=202612100903">
 </head>
 <body>
 <div id="map"></div>
@@ -64,6 +64,18 @@
   </form>
 </dialog>
 
+<dialog id="fbDlg" aria-labelledby="fbTitle">
+  <form id="fbForm">
+    <h2 id="fbTitle" data-i18n="fbTitle">Πώς σας φαίνεται η εφαρμογή;</h2>
+    <div class="stars" role="radiogroup" id="fbStars"></div>
+    <div class="starlbl" id="fbStarLbl" aria-live="polite"></div>
+    <label for="fbText" data-i18n="fbComment">Σχόλιο (προαιρετικό)</label>
+    <textarea id="fbText" rows="4" maxlength="1000" data-i18n-ph="fbPh"></textarea>
+    <p class="small-note" data-i18n="fbPrivacy"></p>
+    <div class="btns"><button class="btn" type="button" id="fbCancel" data-i18n="fbCancel">Άκυρο</button><button class="btn dark" type="submit" data-i18n="fbSend">Αποστολή</button></div>
+  </form>
+</dialog>
+
 <dialog id="imgDlg" class="lightbox" aria-label="Photo">
   <img id="imgBig" alt="">
   <div class="lbbar"><button class="btn" id="imgPrev" aria-label="‹">‹</button><span id="imgCount"></span><button class="btn" id="imgNext" aria-label="›">›</button><button class="btn dark" id="imgClose" data-i18n="close">Κλείσιμο</button></div>
@@ -81,11 +93,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="common.js?v=202612100858"></script>
+<script src="common.js?v=202612100903"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
-        icon, tipOffset, meIcon, Heading, Voice, Wake, A11y, qrSvg, qrPng, pathLength, simplify, routesApi, statsApi, ls, mapLinks, sheetDrag, ARRIVE_M, NEAR_M } = CM;
+        icon, tipOffset, meIcon, Heading, Voice, Wake, A11y, qrSvg, qrPng, pathLength, simplify, routesApi, statsApi, sendFeedback, ls, mapLinks, sheetDrag, ARRIVE_M, NEAR_M } = CM;
 applyI18n();
 
 let data, map, layer, places = [], filter = "all", selected = null;
@@ -132,7 +144,7 @@ function renderList() {
       <div class="dot" style="background:${c.c}">${c.i}</div>
       <div><b>${esc(f(p, "name"))}${openDot(p)}</b><span>${f(p, "where") ? whereHtml(p) : esc(catLabel(p.cat))}</span></div>
       ${me ? `<em>${fmt(dist(me, p))}</em>` : ""}</div>`;
-  }).join("") : `<p class="empty">${places.length ? t("none") : t("empty")}</p>`);
+  }).join("") : `<p class="empty">${places.length ? t("none") : t("empty")}</p>`) + fbLink();
 }
 
 /* κατάσταση πλοήγησης: far / near / arrived */
@@ -165,7 +177,7 @@ function navBlock(p, s) {
   const extra = me ? `<div class="navx"><span>${t("gps")} ±${me.acc} ${t("m")}</span></div>` : "";
   if (s.k === "wait") return `<div class="nav"><div class="arrow">…</div><div>${t("locating")}</div></div>` + extra;
   const fl = floorOf(p), up = fl && !isGround(fl);
-  if (s.k === "arrived") return `<div class="nav done"><div class="arrow">✓</div><div><strong>${up ? t("arrivedBldg") : t("arrived")}</strong>${up ? esc(tf("goFloor", { f: floorPhrase(fl) })) : esc(f(p, "where") || "")}</div></div>` + floorBadge(p, true) + extra;
+  if (s.k === "arrived") return (fbCan() && !ls.get("campusmap.rated") ? `<button class="fbask" data-fb="1">⭐ ${t("fbAsk")}</button>` : "") + `<div class="nav done"><div class="arrow">✓</div><div><strong>${up ? t("arrivedBldg") : t("arrived")}</strong>${up ? esc(tf("goFloor", { f: floorPhrase(fl) })) : esc(f(p, "where") || "")}</div></div>` + floorBadge(p, true) + extra;
   if (s.k === "near") return `<div class="nav near">${arrow(s.rel)}<div><strong>${t("nearHere")}</strong>${fmt(s.d)} · ${s.instr} · ${t("lookAround")}</div></div>` + floorBadge(p, true) + extra;
   return `<div class="nav">${arrow(s.rel)}<div><strong>${fmt(s.d)}</strong>${s.instr} · ${t("approx")} ${Math.max(1, Math.round(s.d / 80))}′ ${t("walk")}</div></div>` + floorBadge(p, true) + extra;
 }
@@ -241,6 +253,28 @@ function hoursBlock(p) {
     ${groups.map(g => `<div class="srow${today >= g.from && today <= g.to ? " live" : ""}"><span class="st">${dayShort(g.from)}${g.to > g.from ? "–" + dayShort(g.to) : ""}</span><span class="sc">${esc(g.l)}</span></div>`).join("")}</details>`;
 }
 let hoursOpen = false;
+
+/* ---------- αξιολόγηση της εφαρμογής ---------- */
+const fbCan = () => !!(data && data.settings.routesUrl && data.settings.routesKey);
+const fbLink = () => fbCan() ? `<div class="fbfoot"><button class="btn wide" data-fb="1">${t("fbOpen")}</button></div>` : "";
+let fbRating = 0;
+function drawStars() {
+  $("#fbStars").innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="${n === fbRating}" aria-label="${t("fbStar")[n]}" data-star="${n}" class="star${n <= fbRating ? " on" : ""}">★</button>`).join("");
+  $("#fbStarLbl").textContent = fbRating ? t("fbStar")[fbRating] : t("fbPick");
+}
+function openFeedback() { if (!fbCan()) return toast(t("fbOff")); fbRating = 0; $("#fbText").value = ""; drawStars(); $("#fbDlg").showModal(); }
+$("#fbStars").addEventListener("click", e => { const b = e.target.closest("[data-star]"); if (!b) return; fbRating = +b.dataset.star; drawStars(); $(`[data-star="${fbRating}"]`).focus(); });
+$("#fbStars").addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowUp") { fbRating = Math.min(5, fbRating + 1); } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") { fbRating = Math.max(1, fbRating - 1); } else return;
+  e.preventDefault(); drawStars(); $(`[data-star="${fbRating}"]`).focus(); });
+$("#fbCancel").addEventListener("click", () => $("#fbDlg").close());
+$("#fbForm").addEventListener("submit", async e => {
+  e.preventDefault(); if (!fbRating) { $("#fbStarLbl").textContent = t("fbPick"); return; }
+  const btn = e.submitter || $("#fbForm [type=submit]"); btn.disabled = true;
+  try { await sendFeedback(data.settings, fbRating, $("#fbText").value.trim()); ls.set("campusmap.rated", Date.now()); $("#fbDlg").close(); toast(t("fbThanks"), 3500); render(); }
+  catch (err) { toast(t("fbFail"), 4500); }
+  finally { btn.disabled = false; }
+});
+document.addEventListener("click", e => { if (e.target.closest("[data-fb]")) { e.preventDefault(); openFeedback(); } });
 
 /* ---------- «Υλικό»: όλα τα συνημμένα όλων των σημείων σε μία λίστα ---------- */
 let filesView = null;

@@ -278,3 +278,13 @@ html.is-offline .offbar{display:block}
 .mat.yt .plink{margin-left:0}
 .mat.yt .ytframe{grid-column:1/-1}
 @media(max-width:380px){.mat.yt{grid-template-columns:110px 1fr}}
+
+/* αξιολόγηση εφαρμογής */
+.stars{display:flex;gap:6px;justify-content:center;margin:12px 0 4px}
+.star{border:0;background:none;font-size:42px;line-height:1;color:#cfd7de;cursor:pointer;padding:2px 4px;min-width:48px;min-height:48px}
+.star.on{color:#f5a623}
+.star:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:8px}
+.starlbl{text-align:center;font-weight:700;color:var(--mute);min-height:22px}
+.fbfoot{padding:14px 0 4px}
+.fbask{display:block;width:100%;border:1px dashed #f5a623;background:#fff8ec;color:#8a4b00;border-radius:12px;padding:10px;font-weight:800;margin:2px 0 8px;cursor:pointer;min-height:44px}
+html.a-contrast .star.on{color:#b35c00}

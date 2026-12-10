@@ -31,6 +31,15 @@ window.CM = (() => {
       layerMap: "Χάρτης", layerSat: "Δορυφόρος",
       sayStart: "Πλοήγηση προς {n}. Απόσταση {d}.", sayDist: "{d}. {t}.", sayTurn: "{t}.", sayNear: "Είστε πολύ κοντά. Κοιτάξτε γύρω σας.",
       sayArrived: "Φτάσατε. {n}.", meters: "μέτρα", sayDir: "Κατεύθυνση {t}.",
+      openNow: "Ανοιχτό τώρα", closesAt: "κλείνει {t}", closesIn: "κλείνει σε {m}′", closedNow: "Κλειστό", opensAt: "ανοίγει {w} {t}", tomorrow: "αύριο",
+      hoursTitle: "🕘 Ωράριο λειτουργίας", closedDay: "Κλειστό", openChip: "🟢 Ανοιχτά τώρα",
+      daysShort: ["Κυρ", "Δευ", "Τρί", "Τετ", "Πέμ", "Παρ", "Σάβ"],
+      my: "🎓 Τα μαθήματά μου", myEmpty: "Επιλέξτε τα μαθήματα που παρακολουθείτε για να βλέπετε κάθε μέρα πού και πότε είναι.", myPick: "✎ Επιλογή μαθημάτων",
+      myDone: "Τέλος", myToday: "Σήμερα", myNoToday: "Δεν έχετε μάθημα σήμερα.", myWeek: "Όλη η εβδομάδα", myNowL: "τώρα", myIn: "σε {m}′", myFinished: "ολοκληρώθηκε",
+      myIcs: "📅 Προσθήκη στο ημερολόγιο", mySearch: "Αναζήτηση μαθήματος ή καθηγητή…", mySel: "{n} επιλεγμένα", notOnMap: "εκτός χάρτη", roomL: "Αίθουσα",
+      myHint: "Η επιλογή σας αποθηκεύεται μόνο σε αυτή τη συσκευή.", labPick: "Εργαστήριο: επιλέξτε το τμήμα σας", allSessions: "όλες οι ώρες", myNextL: "Επόμενο μάθημα",
+      icsDone: "Ανοίξτε το αρχείο για να μπουν τα μαθήματα στο ημερολόγιό σας", offline: "Χωρίς σύνδεση – εμφανίζονται τα αποθηκευμένα δεδομένα",
+      install: "📲 Εγκατάσταση εφαρμογής", installIos: "Για εγκατάσταση: πατήστε Κοινοποίηση ⬆︎ και «Προσθήκη στην οθόνη Αφετηρίας».", later: "Όχι τώρα",
       destIs: "Ο προορισμός είναι", arrivedBldg: "Φτάσατε στο κτίριο", goFloor: "Ο προορισμός είναι {f}",
       sayWhere: "Ο προορισμός βρίσκεται: {w}.", sayNearFloor: "Είστε πολύ κοντά. Ο προορισμός βρίσκεται: {w}.", sayArrivedBldg: "Φτάσατε στο κτίριο. Ο προορισμός, {n}, είναι {f}.",
       voiceGuide: "Φωνητική καθοδήγηση", on: "Ναι", off: "Όχι", qr: "Εμφάνιση QR code", qrHint: "Σκανάρετε με την κάμερα του κινητού για να ανοίξει αυτό το σημείο",
@@ -70,6 +79,15 @@ window.CM = (() => {
       layerMap: "Map", layerSat: "Satellite",
       sayStart: "Navigating to {n}. Distance {d}.", sayDist: "{d}. {t}.", sayTurn: "{t}.", sayNear: "You are very close. Look around you.",
       sayArrived: "You have arrived. {n}.", meters: "meters", sayDir: "Head {t}.",
+      openNow: "Open now", closesAt: "closes {t}", closesIn: "closes in {m} min", closedNow: "Closed", opensAt: "opens {w} {t}", tomorrow: "tomorrow",
+      hoursTitle: "🕘 Opening hours", closedDay: "Closed", openChip: "🟢 Open now",
+      daysShort: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+      my: "🎓 My classes", myEmpty: "Choose the classes you attend to see every day where and when they are.", myPick: "✎ Choose classes",
+      myDone: "Done", myToday: "Today", myNoToday: "No classes today.", myWeek: "Whole week", myNowL: "now", myIn: "in {m} min", myFinished: "finished",
+      myIcs: "📅 Add to calendar", mySearch: "Search class or teacher…", mySel: "{n} selected", notOnMap: "not on map", roomL: "Room",
+      myHint: "Your choice is saved only on this device.", labPick: "Lab: choose your group", allSessions: "all sessions", myNextL: "Next class",
+      icsDone: "Open the file to add the classes to your calendar", offline: "Offline – showing saved data",
+      install: "📲 Install app", installIos: "To install: tap Share ⬆︎ and “Add to Home Screen”.", later: "Not now",
       destIs: "Destination", arrivedBldg: "You have reached the building", goFloor: "The destination is {f}",
       sayWhere: "The destination is at: {w}.", sayNearFloor: "You are very close. The destination is at: {w}.", sayArrivedBldg: "You have reached the building. {n} is {f}.",
       voiceGuide: "Voice guidance", on: "On", off: "Off", qr: "Show QR code", qrHint: "Scan with a phone camera to open this place",
@@ -169,7 +187,7 @@ window.CM = (() => {
     const settings = { ...DEFAULTS, ...(raw.settings || {}) };
     const places = (raw.places || []).filter(p => p && isFinite(p.lat) && isFinite(p.lng) && p.name)
       .map(p => ({ ...p, id: String(p.id || newId(p.name)), cat: CATS[p.cat] ? p.cat : "other" }));
-    return { settings, places };
+    return { settings, places, extra: Array.isArray(raw.extra) ? raw.extra : [] };   // extra: μαθήματα σε αίθουσες εκτός χάρτη
   }
   const GR = { α:"a",β:"v",γ:"g",δ:"d",ε:"e",ζ:"z",η:"i",θ:"th",ι:"i",κ:"k",λ:"l",μ:"m",ν:"n",ξ:"x",ο:"o",π:"p",ρ:"r",σ:"s",τ:"t",υ:"y",φ:"f",χ:"ch",ψ:"ps",ω:"o" };
   function newId(name) {
@@ -188,13 +206,13 @@ window.CM = (() => {
   /* ---------- υπόβαθρα χάρτη ---------- */
   const BASEMAPS = {
     street: { el: "Οδικός", en: "Street", ico: "🗺️",
-      layers: () => [L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, attribution: "© OpenStreetMap" })] },
+      layers: () => [L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, crossOrigin: true, attribution: "© OpenStreetMap" })] },
     sat: { el: "Δορυφορικός", en: "Satellite", ico: "🛰️",
-      layers: () => [L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, attribution: "Imagery © Esri, Maxar" })] },
+      layers: () => [L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, crossOrigin: true, attribution: "Imagery © Esri, Maxar" })] },
     hybrid: { el: "Υβριδικός (δορυφόρος + ονόματα)", en: "Hybrid (satellite + labels)", ico: "🏙️",
-      layers: () => [L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, attribution: "Imagery © Esri, Maxar" }),
-                     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", { maxZoom: MAX_ZOOM, maxNativeZoom: 19 }),
-                     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: MAX_ZOOM, maxNativeZoom: 19 })] },
+      layers: () => [L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, crossOrigin: true, attribution: "Imagery © Esri, Maxar" }),
+                     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, crossOrigin: true }),
+                     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: MAX_ZOOM, maxNativeZoom: 19, crossOrigin: true })] },
     topo: { el: "Τοπογραφικός", en: "Topographic", ico: "⛰️",
       layers: () => [L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { subdomains: "abc", maxZoom: MAX_ZOOM, maxNativeZoom: 17, attribution: "© OpenStreetMap © OpenTopoMap" })] }
   };

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0f3d5e">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100843">
+<link rel="stylesheet" href="style.css?v=202612100856">
 <style>
 .leaflet-top{top:calc(var(--st) + 168px)}
 .hint small{font-weight:500;opacity:.85}
@@ -142,6 +142,15 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
     </fieldset>
     <input type="file" id="fPdf" accept="application/pdf,.pdf" hidden>
 
+    <details class="accset schedset" id="openBox">
+      <summary><b>🕘 Ωράριο λειτουργίας</b> <span id="openCount"></span></summary>
+      <p class="small-note" style="margin-top:0">Για υπηρεσίες (Γραμματεία, Βιβλιοθήκη, Εστιατόριο…): οι χρήστες βλέπουν «Ανοιχτό τώρα / Κλειστό».</p>
+      <div id="openList"></div>
+      <button class="btn wide" type="button" id="openAdd">+ Προσθήκη ωραρίου</button>
+      <label for="fOpenNote">Σημείωση (π.χ. «Κλειστό 24/12–6/1»)</label><input id="fOpenNote" maxlength="200">
+      <label for="fOpenNoteEn" class="en">Note (English)</label><input id="fOpenNoteEn" maxlength="200">
+    </details>
+
     <details class="accset schedset" id="schedBox">
       <summary><b>📅 Πρόγραμμα αίθουσας</b> <span id="schedCount"></span></summary>
       <label for="fSchedNote">Σημείωση για το πρόγραμμα (φαίνεται στους χρήστες)</label>
@@ -172,6 +181,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
     <h2>Ρυθμίσεις χάρτη</h2>
     <label for="sName">Τίτλος (ελληνικά)</label><input id="sName" required maxlength="80">
     <label for="sNameEn">Title (English)</label><input id="sNameEn" maxlength="80">
+    <label for="sSemEnd">Λήξη εξαμήνου (για την «Προσθήκη στο ημερολόγιο» των μαθημάτων)</label><input id="sSemEnd" type="date">
     <fieldset class="accset"><legend>🧭 Διαδρομές χρηστών (Supabase)</legend>
       <label for="sRUrl">Project URL</label><input id="sRUrl" placeholder="https://xxxx.supabase.co" autocomplete="off">
       <label for="sRKey">Publishable key</label><input id="sRKey" placeholder="sb_publishable_…" autocomplete="off">
@@ -184,7 +194,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="common.js?v=202612100843"></script>
+<script src="common.js?v=202612100856"></script>
 <script>
 {
 const { CATS, DATA_FILE, $, esc, ls, toast, norm, normalize, newId, makeMap, icon, tipOffset, meIcon, Smoother, sheetDrag } = CM;
@@ -218,7 +228,7 @@ const push = msg => queue(() => saveData(msg, true));
 
 async function saveData(msg, retry) {
   setStatus("Αποθήκευση…");
-  const body = { message: msg, branch: gh.branch, content: b64e(JSON.stringify({ settings: data.settings, places: data.places }, null, 2) + "\n") };
+  const body = { message: msg, branch: gh.branch, content: b64e(JSON.stringify({ settings: data.settings, places: data.places, ...(data.extra && data.extra.length ? { extra: data.extra } : {}) }, null, 2) + "\n") };
   if (sha) body.sha = sha;
   const r = await api(DATA_FILE, { method: "PUT", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
   if (r.ok) { sha = (await r.json()).content.sha; setStatus("✓ Αποθηκεύτηκε · οι χρήστες θα το δουν σε ~1 λεπτό"); return; }
@@ -281,6 +291,7 @@ function render() {
       ${p.where ? `<div class="meta">${esc(p.where)}</div>` : ""}${p.hours ? `<div class="meta">Ωράριο: ${esc(p.hours)}</div>` : ""}
       ${p.accessible || p.lift || p.wc ? `<div class="meta">${[p.accessible && "♿ Προσβάσιμη είσοδος", p.lift && "🛗 Ανελκυστήρας", p.wc && "🚻 WC ΑμεΑ"].filter(Boolean).join(" · ")}</div>` : ""}
       ${p.acc_note ? `<div class="meta">${esc(p.acc_note)}</div>` : ""}
+      ${(p.open || []).length ? `<div class="meta">🕘 Ωράριο λειτουργίας: ${compressOpen(p.open).map(r => (ODAYS.find(x => x[0] === String(r.d)) || [, ""])[1] + " " + r.s + "–" + r.e).join(" · ")}</div>` : ""}
       ${(p.schedule || []).length ? `<div class="meta">📅 Πρόγραμμα: ${p.schedule.length} μαθήματα/εβδομάδα (${[...new Set(p.schedule.map(e => ["", "Δευ", "Τρί", "Τετ", "Πέμ", "Παρ"][e.d]))].join(", ")})</div>` : ""}${p.desc ? `<p>${esc(p.desc)}</p>` : ""}${p.desc_en ? `<p class="meta">EN: ${esc(p.desc_en)}</p>` : ""}
       ${p.photo ? `<figure class="photo"><img src="${esc(photoSrc(p.photo))}" alt=""></figure>` : ""}
       ${(p.photos || []).length ? `<div class="gal">${p.photos.map(x => `<img src="${esc(photoSrc(x))}" alt="">`).join("")}</div>` : ""}
@@ -366,6 +377,34 @@ $("#fPdf").addEventListener("change", e => {
   drawAtts();
 });
 
+/* --- ωράριο λειτουργίας: γραμμές μέρα/ώρες, με συντομεύσεις Δευ–Παρ και Σαβ–Κυρ --- */
+const ODAYS = [["wk", "Δευτέρα – Παρασκευή"], ["we", "Σάββατο – Κυριακή"], ["1", "Δευτέρα"], ["2", "Τρίτη"], ["3", "Τετάρτη"], ["4", "Πέμπτη"], ["5", "Παρασκευή"], ["6", "Σάββατο"], ["7", "Κυριακή"]];
+const OEXP = { wk: [1, 2, 3, 4, 5], we: [6, 7] };
+let opn = [];
+function compressOpen(R) {          // από ημέρες σε γραμμές: όπου ίδιες ώρες Δευ–Παρ → μία γραμμή
+  const rows = [], left = R.map(r => ({ ...r }));
+  for (const [k, ds] of Object.entries(OEXP)) {
+    const keys = [...new Set(left.filter(r => r.d === ds[0]).map(r => r.s + "|" + r.e))];
+    for (const key of keys) { const [s1, e1] = key.split("|");
+      if (ds.every(d => left.some(r => r.d === d && r.s === s1 && r.e === e1))) {
+        rows.push({ d: k, s: s1, e: e1 });
+        for (const d of ds) left.splice(left.findIndex(r => r.d === d && r.s === s1 && r.e === e1), 1);
+      } }
+  }
+  return rows.concat(left.map(r => ({ d: String(r.d), s: r.s, e: r.e })));
+}
+function drawOpen() {
+  $("#openCount").textContent = opn.length ? `· ${opn.length} γραμμές` : "· δεν έχει οριστεί";
+  $("#openList").innerHTML = opn.map((r, i) => `<div class="sch${r.s && r.e && r.s >= r.e ? " bad" : ""}" data-i="${i}"><div class="row">
+    <select data-k="d" aria-label="Ημέρες">${ODAYS.map(([k, l]) => `<option value="${k}"${String(r.d) === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+    <input type="time" data-k="s" value="${esc(r.s || "")}" step="900" aria-label="Ανοίγει"><input type="time" data-k="e" value="${esc(r.e || "")}" step="900" aria-label="Κλείνει">
+    <button class="btn red" type="button" data-odel="${i}" aria-label="Διαγραφή">✕</button></div></div>`).join("");
+}
+$("#openAdd").addEventListener("click", () => { opn.push({ d: opn.length ? "6" : "wk", s: "09:00", e: opn.length ? "13:00" : "15:00" }); drawOpen(); });
+$("#openList").addEventListener("change", e => { const row = e.target.closest(".sch"), k = e.target.dataset.k; if (!row || !k) return; opn[+row.dataset.i][k] = e.target.value; drawOpen(); });
+$("#openList").addEventListener("input", e => { const row = e.target.closest(".sch"), k = e.target.dataset.k; if (!row || !k || k === "d") return; opn[+row.dataset.i][k] = e.target.value; });
+$("#openList").addEventListener("click", e => { const b = e.target.closest("[data-odel]"); if (b) { opn.splice(+b.dataset.odel, 1); drawOpen(); } });
+
 /* --- πρόγραμμα αίθουσας: μαθήματα με μέρα, ώρες, καθηγητή, εξάμηνο και σημείωση --- */
 const DAYN = ["", "Δευτέρα", "Τρίτη", "Τετάρτη", "Πέμπτη", "Παρασκευή", "Σάββατο"];
 let sch = [];
@@ -404,6 +443,8 @@ function openForm(p) {
   $("#fNameEn").value = p?.name_en || ""; $("#fWhereEn").value = p?.where_en || ""; $("#fHoursEn").value = p?.hours_en || ""; $("#fDescEn").value = p?.desc_en || "";
   $("#fLift").checked = !!p?.lift; $("#fWc").checked = !!p?.wc; $("#fAccNote").value = p?.acc_note || ""; $("#fAccNoteEn").value = p?.acc_note_en || "";
   sch = (p?.schedule || []).map(e => ({ ...e }));
+  opn = compressOpen(p?.open || []); $("#openBox").open = false; drawOpen();
+  $("#fOpenNote").value = p?.open_note || ""; $("#fOpenNoteEn").value = p?.open_note_en || "";
   $("#fSchedNote").value = p?.sched_note || ""; $("#fSchedNoteEn").value = p?.sched_note_en || "";
   $("#schedBox").open = false;
   drawPhotoBox(); drawAtts(); drawSched(); $("#dlg").showModal();
@@ -416,6 +457,8 @@ $("#form").addEventListener("submit", e => {
     accessible: $("#fAcc").checked, lift: $("#fLift").checked, wc: $("#fWc").checked, acc_note: v("#fAccNote"), acc_note_en: v("#fAccNoteEn"),
     name_en: v("#fNameEn"), where_en: v("#fWhereEn"), hours_en: v("#fHoursEn"), desc_en: v("#fDescEn") };
   if (!fields.name) return;
+  /* έλεγχος ωραρίου */
+  for (const [i, r] of opn.entries()) if (!r.s || !r.e || r.s >= r.e) { $("#openBox").open = true; return toast(`Ωράριο, γραμμή ${i + 1}: ελέγξτε τις ώρες`, 4000); }
   /* έλεγχος προγράμματος */
   for (const [i, e] of sch.entries()) {
     const n = `Πρόγραμμα, μάθημα ${i + 1}: `;
@@ -464,6 +507,11 @@ $("#form").addEventListener("submit", e => {
   const schedule = sch.map(e => { const o = { d: +e.d, s: e.s, e: e.e, c: e.c.trim(), p: (e.p || "").trim(), sem: (e.sem || "").trim() };
     if ((e.n || "").trim()) o.n = e.n.trim(); return o; }).sort((a, b) => a.d - b.d || a.s.localeCompare(b.s));
   if (schedule.length) p.schedule = schedule; else delete p.schedule;
+  const open = opn.flatMap(r => (OEXP[r.d] || [+r.d]).map(d => ({ d, s: r.s, e: r.e }))).sort((a, b) => a.d - b.d || a.s.localeCompare(b.s));
+  if (open.length) p.open = open; else delete p.open;
+  const on = v("#fOpenNote"), one = v("#fOpenNoteEn");
+  if (on) p.open_note = on; else delete p.open_note;
+  if (one) p.open_note_en = one; else delete p.open_note_en;
   const sn = v("#fSchedNote"), sne = v("#fSchedNoteEn");
   if (sn) p.sched_note = sn; else delete p.sched_note;
   if (sne) p.sched_note_en = sne; else delete p.sched_note_en;
@@ -507,7 +555,7 @@ $("#addHere").addEventListener("click", () => gps((ll, acc) => { showMe(ll, acc)
 
 /* ---------- ρυθμίσεις ---------- */
 $("#settingsBtn").addEventListener("click", () => { $("#sName").value = data.settings.name; $("#sNameEn").value = data.settings.name_en || "";
-  $("#sRUrl").value = data.settings.routesUrl || ""; $("#sRKey").value = data.settings.routesKey || ""; $("#sCenter").checked = false; $("#setDlg").showModal(); });
+  $("#sRUrl").value = data.settings.routesUrl || ""; $("#sRKey").value = data.settings.routesKey || ""; $("#sSemEnd").value = data.settings.semesterEnd || ""; $("#sCenter").checked = false; $("#setDlg").showModal(); });
 $("#setCancel").addEventListener("click", () => $("#setDlg").close());
 $("#setForm").addEventListener("submit", e => {
   e.preventDefault(); data.settings.name = $("#sName").value.trim() || data.settings.name; data.settings.name_en = $("#sNameEn").value.trim();
@@ -515,6 +563,7 @@ $("#setForm").addEventListener("submit", e => {
   if (rk.startsWith("sb_secret")) { toast("Αυτό είναι το secret κλειδί – βάλτε το publishable!", 6000); return; }
   if (ru) data.settings.routesUrl = ru; else delete data.settings.routesUrl;
   if (rk) data.settings.routesKey = rk; else delete data.settings.routesKey;
+  if ($("#sSemEnd").value) data.settings.semesterEnd = $("#sSemEnd").value; else delete data.settings.semesterEnd;
   if ($("#sCenter").checked) { const c = map.getCenter(); data.settings.center = [+c.lat.toFixed(6), +c.lng.toFixed(6)]; data.settings.zoom = map.getZoom(); data.settings.fixedView = true; }
   $("#orgName").textContent = data.settings.name; $("#setDlg").close(); push("Ρυθμίσεις χάρτη");
 });

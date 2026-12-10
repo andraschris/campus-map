@@ -227,3 +227,39 @@ html.a-contrast .nowbox,html.a-contrast .sched{border:2px solid #000}
 .floorbadge.big .fi{font-size:26px}
 .floorbadge.big .fl{font-size:22px}
 html.a-contrast .floorbadge{border:2px solid #000;background:#fff}
+
+/* «Ανοιχτό τώρα» */
+.od{font-size:12px;vertical-align:1px;margin-left:2px}
+.od.on{color:#2e7d32}.od.soon{color:#e08600}.od.off{color:#c62828}
+.nowbox.soon{background:#fff4e0}.soon .dotlive{background:#e08600;box-shadow:0 0 0 4px #e0860033}
+
+/* «Τα μαθήματά μου» */
+.myrow{display:flex;gap:10px;align-items:flex-start;padding:8px 6px;border-bottom:1px solid var(--line);border-radius:8px;flex-wrap:wrap}
+.myrow.live{background:#fdecea}
+.myrow .sc{flex:1;min-width:150px}
+.myrow .rm{display:block;margin-top:2px}
+.myrow .gobtn{min-height:40px;font-size:14px;padding:6px 12px;margin-left:auto}
+.tag{font-style:normal;font-size:12px;font-weight:800;background:#e8f1fb;color:#0f3d5e;border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap}
+.tag.now{background:#c62828;color:#fff}.tag.done{background:var(--soft);color:var(--mute)}
+.mybanner{background:#fff4ea;border:1px solid #f5c48a;border-radius:12px;padding:8px 8px 2px;margin:4px 0 10px}
+.mybanner .myrow{border:0}
+.pickhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pickhead .btn{min-height:42px}
+.semgrp{margin:12px 0}
+.semgrp .sdh{position:sticky;top:-2px;background:#fff;padding:6px 0;z-index:1}
+.pick{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.pick input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--blue)}
+.pick b{display:block;font-size:15px;line-height:1.3}.pick small{color:var(--mute);font-size:13px}
+.pick.lab{padding-left:18px}
+.labhead{font-weight:800;font-size:14px;margin:10px 0 2px}.labhead small{font-weight:500;color:var(--mute)}
+.stsel{width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;margin:6px 0 4px;background:#fff}
+html.a-contrast .myrow,html.a-contrast .pick{border-bottom:2px solid #000}
+
+/* χωρίς σύνδεση, εγκατάσταση */
+.offbar{position:fixed;z-index:950;left:50%;transform:translateX(-50%);top:calc(var(--st) + 8px);background:#14202b;color:#fff;border-radius:99px;padding:6px 14px;font-size:13px;font-weight:700;display:none;max-width:92vw;text-align:center}
+html.is-offline .offbar{display:block}
+.installbar{position:fixed;z-index:940;left:10px;right:10px;bottom:calc(var(--sb) + 12px);background:#fff;border-radius:14px;box-shadow:0 6px 24px #0004;padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.installbar p{margin:0;flex:1;min-width:180px;font-size:14px}
+.installbar .btn{min-height:40px}
+@media(min-width:820px){.installbar{left:auto;width:380px}}
+.myrow .sc small{display:block}

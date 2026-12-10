@@ -7,9 +7,14 @@
 <meta name="description" content="Βρείτε κτίρια, εργαστήρια και αίθουσες της πανεπιστημιούπολης και πλοηγηθείτε ως εκεί με το κινητό σας. Find campus buildings, labs and rooms and walk there with your phone.">
 <meta name="theme-color" content="#0f3d5e">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Campus Map">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100843">
+<link rel="stylesheet" href="style.css?v=202612100856">
 </head>
 <body>
 <div id="map"></div>
@@ -34,6 +39,7 @@
   <div class="sheet-body" id="sheet"><p class="empty" data-i18n="loading">Φόρτωση σημείων…</p></div>
 </section>
 <div class="toast" id="toast" role="status"></div>
+<div class="offbar" role="status" data-i18n="offline"></div>
 <div id="live" class="sr-only" aria-live="polite"></div>
 
 <dialog id="a11yDlg" aria-labelledby="a11yTitle">
@@ -75,7 +81,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="common.js?v=202612100843"></script>
+<script src="common.js?v=202612100856"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
@@ -90,7 +96,7 @@ const gps = Smoother();
 /* ---------- εμφάνιση ---------- */
 function visible() {
   const q = norm($("#q").value.trim());
-  let v = places.filter(p => (filter === "all" || p.cat === filter) && (!A11y.get("onlyAcc") || p.accessible) &&
+  let v = places.filter(p => (filter === "all" || filter === "my" || p.cat === filter || (filter === "open" && openState(p)?.open)) && (!A11y.get("onlyAcc") || p.accessible) &&
     (!q || norm([p.name, p.name_en, p.where, p.where_en, p.desc, p.desc_en, CATS[p.cat].label, CATS[p.cat].en, p.tags,
                  ...(p.schedule || []).map(e => e.c + " " + e.p)].join(" ")).includes(q)));
   if (nearOn && me) v = v.slice().sort((a, b) => dist(me, a) - dist(me, b));
@@ -100,7 +106,8 @@ function visible() {
 
 function drawChips() {
   const used = Object.keys(CATS).filter(k => places.some(p => p.cat === k));
-  $("#chips").innerHTML = [["all", t("all")], ...used.map(k => [k, catLabel(k)])]
+  const extra = [...(catalog().size ? [["my", t("my")]] : []), ...(places.some(p => (p.open || []).length) ? [["open", t("openChip")]] : [])];
+  $("#chips").innerHTML = [["all", t("all")], ...extra, ...used.map(k => [k, catLabel(k)])]
     .map(([k, l]) => `<button class="chip${filter === k ? " on" : ""}" data-k="${k}">${esc(l)}</button>`).join("");
 }
 
@@ -119,11 +126,11 @@ function drawMarkers() {
 function renderList() {
   const v = visible();
   const head = places.length ? `<div class="count">${v.length} ${t("of")} ${places.length} ${t("points")}${nearOn && me ? " · " + t("byDist") : ""}</div>` : "";
-  $("#sheet").innerHTML = head + (v.length ? v.map(p => {
+  $("#sheet").innerHTML = upcomingBanner() + head + (v.length ? v.map(p => {
     const c = CATS[p.cat];
     return `<div class="item" data-id="${esc(p.id)}" tabindex="0" role="button">
       <div class="dot" style="background:${c.c}">${c.i}</div>
-      <div><b>${esc(f(p, "name"))}</b><span>${f(p, "where") ? whereHtml(p) : esc(catLabel(p.cat))}</span></div>
+      <div><b>${esc(f(p, "name"))}${openDot(p)}</b><span>${f(p, "where") ? whereHtml(p) : esc(catLabel(p.cat))}</span></div>
       ${me ? `<em>${fmt(dist(me, p))}</em>` : ""}</div>`;
   }).join("") : `<p class="empty">${places.length ? t("none") : t("empty")}</p>`);
 }
@@ -199,6 +206,133 @@ function schedBlock(p) {
 }
 let schedOpen = false;
 
+/* ---------- «Ανοιχτό τώρα»: ωράριο λειτουργίας υπηρεσιών ---------- */
+const dow7 = d => d.getDay() || 7;                       // 1 = Δευτέρα … 7 = Κυριακή
+const mins = x => +x.slice(0, 2) * 60 + +x.slice(3, 5);
+const dayShort = d => t("daysShort")[d % 7];
+function openState(p, now = new Date()) {
+  const R = p.open || []; if (!R.length) return null;
+  const d = dow7(now), m = hm(now);
+  const cur = R.find(r => r.d === d && r.s <= m && m < r.e);
+  if (cur) { let end = cur.e, x; while ((x = R.find(r => r.d === d && r.s === end && r.e > end))) end = x.e;
+    return { open: true, until: end, left: mins(end) - mins(m) }; }
+  for (let k = 0; k < 8; k++) { const dd = ((d - 1 + k) % 7) + 1;
+    const r = R.filter(r => r.d === dd && (k > 0 || r.s > m)).sort((a, b) => a.s.localeCompare(b.s))[0];
+    if (r) return { open: false, k, day: dd, s: r.s }; }
+  return { open: false };
+}
+function openDot(p) { const st = openState(p); if (!st) return "";
+  return ` <span class="od ${st.open ? (st.left <= 30 ? "soon" : "on") : "off"}" title="${st.open ? t("openNow") : t("closedNow")}">●</span>`; }
+function openLine(p) {
+  const st = openState(p); if (!st) return "";
+  if (st.open) return `<div class="nowbox ${st.left <= 30 ? "soon" : "free"}"><span class="dotlive" aria-hidden="true"></span><div><b>${t("openNow")}</b><small>${st.left <= 30 ? tf("closesIn", { m: st.left }) : tf("closesAt", { t: st.until })}</small></div></div>`;
+  const w = st.k === 0 ? t("today") : st.k === 1 ? t("tomorrow") : t("days")[st.day % 7];
+  return `<div class="nowbox busy"><span class="dotlive" aria-hidden="true"></span><div><b>${t("closedNow")}</b><small>${st.s ? tf("opensAt", { w, t: st.s }) : ""}</small></div></div>`;
+}
+function hoursBlock(p) {
+  const R = p.open || []; if (!R.length && !f(p, "open_note")) return "";
+  const today = dow7(new Date());
+  const lineOf = d => R.filter(r => r.d === d).sort((a, b) => a.s.localeCompare(b.s)).map(r => `${r.s}–${r.e}`).join(", ") || t("closedDay");
+  const groups = [];
+  for (let d = 1; d <= 7; d++) { const l = lineOf(d), g = groups[groups.length - 1];
+    if (g && g.l === l) g.to = d; else groups.push({ from: d, to: d, l }); }
+  return `<details class="sched hours"${hoursOpen ? " open" : ""}><summary>${t("hoursTitle")}</summary>
+    ${f(p, "open_note") ? `<p class="snote top">ℹ ${esc(f(p, "open_note"))}</p>` : ""}
+    ${groups.map(g => `<div class="srow${today >= g.from && today <= g.to ? " live" : ""}"><span class="st">${dayShort(g.from)}${g.to > g.from ? "–" + dayShort(g.to) : ""}</span><span class="sc">${esc(g.l)}</span></div>`).join("")}</details>`;
+}
+let hoursOpen = false;
+
+/* ---------- «Τα μαθήματά μου»: επιλογή μαθημάτων, σημερινά, εβδομάδα, ημερολόγιο ---------- */
+const MYKEY = "campusmap.mycourses";
+let mine = new Set(ls.get(MYKEY) || []), myView = null;
+const saveMine = () => ls.set(MYKEY, [...mine]);
+const isLab = c => /-(Ε|ΕΡΓ)$/.test(c);
+const sessKey = e => isLab(e.c) ? `${e.c}|${e.d}|${e.s}` : e.c;
+const allSessions = () => [...places.flatMap(p => (p.schedule || []).map(e => ({ ...e, place: p }))), ...((data && data.extra) || []).map(e => ({ ...e, place: null }))];
+function catalog() {
+  const m = new Map();
+  for (const e of allSessions()) { const k = sessKey(e);
+    if (!m.has(k)) m.set(k, { key: k, c: e.c, sem: e.sem || "", lab: isLab(e.c), sessions: [] });
+    m.get(k).sessions.push(e); }
+  return m;
+}
+const mySessions = () => allSessions().filter(e => mine.has(sessKey(e)));
+const roomLabel = r => /^\d/.test(r) ? `${t("roomL")} ${r}` : r;
+const roomOf = e => e.place ? f(e.place, "name") : e.room ? `${roomLabel(e.room)} · ${t("notOnMap")}` : t("notOnMap");
+function sessRow(e, today) {
+  const now = hm(new Date());
+  const st = today ? (e.s <= now && now < e.e ? `<em class="tag now">${t("myNowL")}</em>` : now < e.s ? `<em class="tag">${tf("myIn", { m: mins(e.s) - mins(now) })}</em>` : `<em class="tag done">${t("myFinished")}</em>`) : "";
+  return `<div class="myrow${today && e.s <= now && now < e.e ? " live" : ""}"><span class="st">${e.s}–${e.e}</span>
+    <span class="sc"><b>${esc(e.c)}</b> ${st}<small>${esc(e.p || "")}</small>
+    <small class="rm">${e.place ? "📍 " + esc(roomOf(e)) + (f(e.place, "where") ? " · " + whereHtml(e.place) : "") : "📍 " + esc(roomOf(e))}</small></span>
+    ${e.place ? `<button class="btn dark gobtn" data-go="${esc(e.place.id)}">${t("go")}</button>` : ""}</div>`;
+}
+function upcomingBanner() {
+  if (!mine.size || myView) return "";
+  const d = dow7(new Date()), now = hm(new Date());
+  const nx = mySessions().filter(e => e.d === d && e.e > now && mins(e.s) - mins(now) <= 90).sort((a, b) => a.s.localeCompare(b.s))[0];
+  return nx ? `<div class="mybanner"><div class="phl">⏰ ${t("myNextL")}</div>${sessRow(nx, true)}</div>` : "";
+}
+function renderMy() {
+  if (myView.pick) return renderPicker();
+  const S = mySessions(), d = dow7(new Date());
+  const todayS = S.filter(e => e.d === d).sort((a, b) => a.s.localeCompare(b.s));
+  const days = [1, 2, 3, 4, 5, 6, 7].filter(x => S.some(e => e.d === x));
+  $("#sheet").innerHTML = `<div class="card"><button class="back" data-my="close">${t("back")}</button><h2>${t("my")}</h2>
+    ${!mine.size ? `<p class="empty">${t("myEmpty")}</p>` : `
+    <h3 class="sth">${t("myToday")} · ${t("days")[d % 7]}</h3>${todayS.length ? todayS.map(e => sessRow(e, true)).join("") : `<p class="empty" style="padding:4px 0">${t("myNoToday")}</p>`}
+    <details class="sched"${myWeekOpen ? " open" : ""} id="myWeek"><summary>${t("myWeek")}</summary>${days.map(x => `<div class="sday${x === d ? " today" : ""}"><div class="sdh">${t("days")[x % 7]}</div>
+      ${S.filter(e => e.d === x).sort((a, b) => a.s.localeCompare(b.s)).map(e => sessRow(e, false)).join("")}</div>`).join("")}</details>`}
+    <div class="btns"><button class="btn dark wide" data-my="pick">${t("myPick")}</button>
+      ${mine.size && !window.CampusApp ? `<button class="btn wide" data-my="ics">${t("myIcs")}</button>` : ""}</div>
+    <p class="small-note">${t("myHint")}</p></div>`;
+}
+let myWeekOpen = false;
+function renderPicker() {
+  $("#sheet").innerHTML = `<div class="card"><div class="pickhead"><h2>${t("myPick").replace(/^\S+\s/, "")}</h2><button class="btn dark" data-my="done">${t("myDone")}</button></div>
+    <input id="myQ" type="search" class="stsel" placeholder="${t("mySearch")}" autocomplete="off" value="${esc(myView.q || "")}">
+    <div class="count" id="mySel">${tf("mySel", { n: mine.size })}</div><div id="myList"></div></div>`;
+  drawPickList();
+}
+function drawPickList() {
+  const q = norm(myView.q || ""), cat = [...catalog().values()];
+  const sems = [...new Set(cat.map(x => x.sem))].sort((a, b) => a.localeCompare(b, "el"));
+  const dayT = e => `${dayShort(e.d)} ${e.s}–${e.e}`;
+  const html = sems.map(sm => {
+    const items = cat.filter(x => x.sem === sm && (!q || norm(x.c + " " + x.sessions.map(e => e.p).join(" ")).includes(q)))
+      .sort((a, b) => a.c.localeCompare(b.c, "el") || a.key.localeCompare(b.key));
+    if (!items.length) return "";
+    let out = "", lastLab = "";
+    for (const x of items) {
+      const e = x.sessions[0];
+      if (x.lab && x.c !== lastLab) { out += `<div class="labhead">${esc(x.c)} <small>· ${t("labPick")}</small></div>`; lastLab = x.c; }
+      const sub = x.lab ? `${dayT(e)} · ${esc(e.p || "")}` : `${esc([...new Set(x.sessions.map(s => s.p))].join(", "))} · ${x.sessions.map(dayT).join(", ")}`;
+      out += `<label class="pick${x.lab ? " lab" : ""}"><input type="checkbox" data-key="${esc(x.key)}"${mine.has(x.key) ? " checked" : ""}><span><b>${x.lab ? esc(dayT(e)) : esc(x.c)}</b><small>${x.lab ? esc(e.p || "") + (e.place ? " · " + esc(f(e.place, "name")) : e.room ? " · " + esc(e.room) : "") : sub}</small></span></label>`;
+    }
+    return `<div class="semgrp"><div class="sdh">${esc(sm || "—")} ${CM.LANG === "en" ? "semester" : "εξάμηνο"}</div>${out}</div>`;
+  }).join("");
+  $("#myList").innerHTML = html || `<p class="empty">${t("none")}</p>`;
+}
+function buildIcs() {
+  const pad = n => String(n).padStart(2, "0"), fmtD = dt => `${dt.getFullYear()}${pad(dt.getMonth() + 1)}${pad(dt.getDate())}`;
+  const escI = x => String(x || "").replace(/[\\;,]/g, m => "\\" + m).replace(/\n/g, "\\n");
+  const end = data.settings.semesterEnd ? `UNTIL=${data.settings.semesterEnd.replace(/-/g, "")}T215959Z` : "COUNT=13";
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Campus Map//EL", "CALSCALE:GREGORIAN",
+    "BEGIN:VTIMEZONE", "TZID:Europe/Athens", "BEGIN:DAYLIGHT", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0300", "TZNAME:EEST", "DTSTART:19700329T030000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU", "END:DAYLIGHT",
+    "BEGIN:STANDARD", "TZOFFSETFROM:+0300", "TZOFFSETTO:+0200", "TZNAME:EET", "DTSTART:19701025T040000", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "END:STANDARD", "END:VTIMEZONE"];
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  for (const [i, e] of mySessions().entries()) {
+    const first = new Date(); first.setDate(first.getDate() + ((e.d - dow7(first) + 7) % 7));
+    const loc = e.place ? f(e.place, "name") + (f(e.place, "where") ? ", " + f(e.place, "where") : "") : (e.room ? roomLabel(e.room) : "");
+    L.push("BEGIN:VEVENT", `UID:cm${i}-${e.d}${e.s.replace(":", "")}-${sessKey(e).length}@campus-map`, `DTSTAMP:${stamp}`,
+      `DTSTART;TZID=Europe/Athens:${fmtD(first)}T${e.s.replace(":", "")}00`, `DTEND;TZID=Europe/Athens:${fmtD(first)}T${e.e.replace(":", "")}00`,
+      `RRULE:FREQ=WEEKLY;${end}`, `SUMMARY:${escI(e.c)}`, `LOCATION:${escI(loc)}`,
+      `DESCRIPTION:${escI((e.p || "") + (e.place ? "\n" + placeUrl(e.place) : ""))}`, "END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  return L.join("\r\n");
+}
+
 /* φωτογραφίες: κύρια + επιπλέον, με μεγέθυνση */
 const allPhotos = p => [p.photo, ...(p.photos || [])].filter(Boolean);
 function galleryBlock(p) {
@@ -240,7 +374,7 @@ function renderCard() {
     <h2>${esc(f(p, "name"))}</h2>
     ${navOn ? "" : floorBadge(p, false)}
     ${f(p, "hours") ? `<div class="meta">${t("hours")}: ${esc(f(p, "hours"))}</div>` : ""}
-    ${navOn ? "" : nowBlock(p)}
+    ${navOn ? "" : nowBlock(p) + openLine(p)}
     ${accBlock(p)}
     ${f(p, "desc") ? `<p>${esc(f(p, "desc"))}</p>` : ""}
     <div class="btns">
@@ -255,11 +389,11 @@ function renderCard() {
       ${api ? `<button class="btn wide" id="routesBtn">${t("routes")}</button>` : ""}
       ${api && !rec ? `<button class="btn wide" id="recBtn">${t("recStart")}</button>` : ""}
       ${api && drafts().some(d => d.place_id === p.id) ? `<button class="btn wide" id="draftBtn">${t("recDraft")}</button>` : ""}
-    </div>${schedBlock(p)}${close ? "" : photoBlock(p)}${filesBlock(p)}</div>`;
+    </div>${hoursBlock(p)}${schedBlock(p)}${close ? "" : photoBlock(p)}${filesBlock(p)}</div>`;
   lastCard = Date.now();
 }
 
-const render = () => selected ? (routesView ? renderRoutes() : renderCard()) : renderList();
+const render = () => selected ? (routesView ? renderRoutes() : renderCard()) : myView ? renderMy() : renderList();
 function refresh() { drawChips(); drawMarkers(); render(); drawLine(); }
 
 function select(id, pan) {
@@ -529,7 +663,8 @@ $("#fab").addEventListener("click", () => {
 $("#langBtn").addEventListener("click", () => setLang(CM.LANG === "el" ? "en" : "el"));
 $("#q").addEventListener("input", () => { if (selected) { selected = null; if (navOn) stopNav(); } refresh(); $("#sheetBox").classList.remove("small"); });
 $("#q").addEventListener("keydown", e => { if (e.key === "Enter") { const v = visible(); if (v.length === 1) select(v[0].id, true); e.target.blur(); } });
-$("#chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; filter = b.dataset.k; selected = null; refresh(); });
+$("#chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; filter = b.dataset.k; selected = null;
+  myView = filter === "my" ? { pick: mine.size === 0 } : null; routesView = null; refresh(); });
 $("#nearBtn").addEventListener("click", () => {
   nearOn = !nearOn;
   $("#nearBtn").classList.toggle("on", nearOn); $("#nearBtn").setAttribute("aria-pressed", nearOn);
@@ -576,6 +711,23 @@ $("#sheet").addEventListener("click", async e => {
     try { await navigator.clipboard.writeText(url); toast(t("copied")); } catch (err) { toast(url, 6000); }
   }
 });
+$("#sheet").addEventListener("click", e => {
+  const g = e.target.closest("[data-go]"); if (g) { select(g.dataset.go, true); if (!navOn) startNav(); e.stopImmediatePropagation(); return; }
+  const b = e.target.closest("[data-my]"); if (!b || !myView) return; e.stopImmediatePropagation();
+  const a = b.dataset.my;
+  if (a === "close") { myView = null; filter = "all"; refresh(); }
+  if (a === "pick") { myView.pick = true; render(); }
+  if (a === "done") { myView.pick = false; drawChips(); render(); }
+  if (a === "ics") {
+    const blob = new Blob([buildIcs()], { type: "text/calendar;charset=utf-8" });
+    const l = document.createElement("a"); l.href = URL.createObjectURL(blob); l.download = "mathimata.ics"; document.body.appendChild(l); l.click(); l.remove();
+    toast(t("icsDone"), 5000);
+  }
+}, true);
+$("#sheet").addEventListener("change", e => { const k = e.target.dataset && e.target.dataset.key; if (!k) return;
+  if (e.target.checked) mine.add(k); else mine.delete(k); saveMine(); const c = $("#mySel"); if (c) c.textContent = tf("mySel", { n: mine.size }); });
+$("#sheet").addEventListener("input", e => { if (e.target.id === "myQ" && myView) { myView.q = e.target.value; drawPickList(); } });
+$("#sheet").addEventListener("toggle", e => { if (e.target.id === "myWeek") myWeekOpen = e.target.open; if (e.target.classList && e.target.classList.contains("hours")) hoursOpen = e.target.open; }, true);
 $("#sheet").addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("sched")) schedOpen = e.target.open; }, true);
 $("#sheet").addEventListener("keydown", e => { const it = e.target.closest(".item"); if (!it || (e.key !== "Enter" && e.key !== " ") || e.target.closest("button")) return;
   e.preventDefault(); if (it.classList.contains("route")) it.click(); else select(it.dataset.id, true); });
@@ -622,6 +774,27 @@ document.addEventListener("visibilitychange", async () => {
   const d = await loadPublic(); if (JSON.stringify(d.places) === JSON.stringify(places)) return;
   places = d.places; if (selected) selected = places.find(p => p.id === selected.id) || null; refresh();
 });
+
+/* ---------- λειτουργία χωρίς σήμα (PWA) ---------- */
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
+const setOffline = () => document.documentElement.classList.toggle("is-offline", !navigator.onLine);
+window.addEventListener("online", () => { setOffline(); }); window.addEventListener("offline", setOffline); setOffline();
+/* πρόταση εγκατάστασης: Android (Chrome) με κουμπί, iPhone με οδηγία – μία φορά τον μήνα, ποτέ μέσα στην εφαρμογή Android */
+(() => {
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const dismissed = +(ls.get("campusmap.installDismissed") || 0) > Date.now() - 30 * 864e5;
+  if (standalone || dismissed || window.CampusApp) return;
+  const show = (text, btn, onBtn) => {
+    const bar = document.createElement("div"); bar.className = "installbar"; bar.setAttribute("role", "dialog");
+    bar.innerHTML = `<img src="icon-192.png" alt="" width="40" height="40" style="border-radius:10px"><p>${text}</p>${btn ? `<button class="btn dark" data-i="go">${btn}</button>` : ""}<button class="btn" data-i="no">${t("later")}</button>`;
+    bar.addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (!b) return;
+      if (b.dataset.i === "go" && onBtn) onBtn(); ls.set("campusmap.installDismissed", Date.now()); bar.remove(); });
+    document.body.appendChild(bar);
+  };
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); const ev = e;
+    setTimeout(() => show(esc(f(data?.settings || {}, "name") || "Campus Map"), t("install"), () => ev.prompt()), 4000); });
+  if (CM.isIOS) setTimeout(() => show(t("installIos")), 6000);
+})();
 
 /* ---------- εκκίνηση ---------- */
 (async () => {

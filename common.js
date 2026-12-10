@@ -337,6 +337,25 @@ window.CM = (() => {
     };
   }
 
+  /* ---------- ανώνυμα στατιστικά: σημείο + είδος + πηγή (χωρίς προσωπικά στοιχεία) ---------- */
+  function statsApi(settings) {
+    const url = (settings.routesUrl || "").replace(/\/+$/, ""), key = settings.routesKey;
+    const isAdminDevice = !!lsGet("campusmap.admin.v1");      // οι δοκιμές του διαχειριστή δεν μετράνε
+    if (!url || !key || isAdminDevice) return { track() {} };
+    const once = k => { try { if (sessionStorage.getItem(k)) return false; sessionStorage.setItem(k, "1"); } catch (e) {} return true; };
+    return {
+      track(placeId, kind) {
+        if (!placeId) return;
+        if ((kind === "view" || kind === "link") && !once("cm." + kind + "." + placeId)) return;   // μία προβολή ανά σημείο ανά επίσκεψη
+        try {
+          fetch(`${url}/rest/v1/events`, { method: "POST", keepalive: true,
+            headers: { apikey: key, "Content-Type": "application/json", Prefer: "return=minimal" },
+            body: JSON.stringify({ place_id: placeId, kind, src: window.CampusApp ? "app" : "web" }) }).catch(() => {});
+        } catch (e) {}
+      }
+    };
+  }
+
   /* ---------- ρυθμίσεις προσβασιμότητας (ανά συσκευή) ---------- */
   const A11y = (() => {
     const KEY = "campusmap.a11y";
@@ -428,5 +447,5 @@ window.CM = (() => {
 
   return { DEFAULTS, DATA_FILE, ARRIVE_M, NEAR_M, MAX_ZOOM, CATS, get LANG() { return LANG; }, t, tf, f, setLang, applyI18n, catLabel,
     BASEMAPS, $, esc, ls, toast, dist, bearing, compass, turn, fmt, norm, Smoother, normalize, newId, loadPublic, makeMap, pinSize, icon, tipOffset, meIcon,
-    isApp: !!window.CampusApp, Heading, Voice, Wake, A11y, qrSvg, qrPng, pathLength, simplify, routesApi, mapLinks, sheetDrag, sheetDrawer, isIOS, isAndroid };
+    isApp: !!window.CampusApp, Heading, Voice, Wake, A11y, qrSvg, qrPng, pathLength, simplify, routesApi, statsApi, mapLinks, sheetDrag, sheetDrawer, isIOS, isAndroid };
 })();

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0f3d5e">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100654">
+<link rel="stylesheet" href="style.css?v=202612100710">
 <style>
 .leaflet-top{top:calc(var(--st) + 168px)}
 .hint small{font-weight:500;opacity:.85}
@@ -39,6 +39,23 @@ label.en::before{content:"EN · ";font-weight:800}
 .sch .row select{flex:1.2}.sch .row input[type=time]{flex:1;min-width:0}
 .sch .row .btn{flex:none;min-height:42px}
 .sch .warn{color:#b42318;font-size:13px;font-weight:700}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.tile{background:var(--soft);border-radius:12px;padding:10px 12px}
+.tile b{display:block;font-size:26px;line-height:1.1}.tile span{font-size:13px;color:var(--mute)}
+.sth{font-size:15px;margin:14px 0 6px}.sth small{font-weight:500;color:var(--mute)}
+.bars{display:flex;align-items:flex-end;gap:2px;height:150px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.bar{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;position:relative}
+.bv{background:#0f3d5e;border-radius:3px 3px 0 0;display:flex;align-items:flex-end;min-height:1px}
+.bn{background:#f08a24;width:100%;border-radius:3px 3px 0 0}
+.bl{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--mute);white-space:nowrap}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin:8px 0}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.stsel{width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;margin:6px 0 4px;background:#fff}
+.stbl{width:100%;border-collapse:collapse;font-size:14px}
+.stbl th{text-align:right;font-size:12px;color:var(--mute);padding:6px 4px;border-bottom:1px solid var(--line)}
+.stbl th:first-child,.stbl td:first-child{text-align:left}
+.stbl td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;cursor:pointer}
+.stbl tr.on td{background:#fff4ea;font-weight:700}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 @media(min-width:820px){.sheet,.sheet.small,.sheet.big{top:calc(var(--st) + 168px)}.leaflet-top{top:var(--st)}}
 .tools{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
 .tools .iconbtn{height:42px;font-size:14px}
@@ -59,6 +76,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
   <div class="tools">
     <button class="iconbtn pri" id="addHere">+ Στη θέση μου</button>
     <button class="iconbtn pri" id="addTap">+ Σημείο στον χάρτη</button>
+    <button class="iconbtn" id="statsBtn">📊 Στατιστικά</button>
     <button class="iconbtn" id="routesAdmBtn">🧭 Διαδρομές</button>
     <button class="iconbtn" id="settingsBtn">Ρυθμίσεις</button>
     <a class="iconbtn" href="./" target="_blank" rel="noopener" style="display:flex;align-items:center;text-decoration:none">Προβολή χρήστη</a>
@@ -166,7 +184,7 @@ summary{font-weight:800;padding:8px 0;cursor:pointer}
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="common.js?v=202612100654"></script>
+<script src="common.js?v=202612100710"></script>
 <script>
 {
 const { CATS, DATA_FILE, $, esc, ls, toast, norm, normalize, newId, makeMap, icon, tipOffset, meIcon, Smoother, sheetDrag } = CM;
@@ -252,6 +270,7 @@ function drawMarkers() {
   }
 }
 function render() {
+  if (stv) return renderStats();
   if (radm) return renderRoutesAdmin();
   if (selected) {
     const p = selected, c = CATS[p.cat];
@@ -507,6 +526,7 @@ const drawer = CM.sheetDrawer ? CM.sheetDrawer($("#sheetBox")) : { closed: false
 sheetDrag($("#sheetBox"), $("#grip"), () => { const s = $("#sheetBox");
   if (s.classList.contains("small")) s.classList.remove("small"); else if (s.classList.contains("big")) s.classList.replace("big", "small"); else s.classList.add("big"); });
 $("#sheet").addEventListener("click", e => {
+  if (stv) return statsClick(e);
   if (radm) return routesAdminClick(e);
   const it = e.target.closest(".item"); if (it) return select(it.dataset.id);
   const b = e.target.closest("button"); if (!b) return;
@@ -545,9 +565,11 @@ async function sb(path, opt = {}) {
 }
 $("#routesAdmBtn").addEventListener("click", async () => {
   if (!data.settings.routesUrl || !data.settings.routesKey) { toast("Βάλτε πρώτα URL και publishable key του Supabase στις Ρυθμίσεις", 5000); return; }
-  if (!ls.get(SBKEY)) { $("#sbDlg").showModal(); return; }
-  radm = { tab: "pending", items: null }; selected = null; loadRoutesAdmin();
+  if (!ls.get(SBKEY)) { afterLogin = openRoutesAdm; $("#sbDlg").showModal(); return; }
+  openRoutesAdm();
 });
+let afterLogin = null;
+function openRoutesAdm() { stv = null; radm = { tab: "pending", items: null }; selected = null; loadRoutesAdmin(); }
 $("#sbCancel").addEventListener("click", () => $("#sbDlg").close());
 $("#sbForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -555,12 +577,12 @@ $("#sbForm").addEventListener("submit", async e => {
     body: JSON.stringify({ email: $("#sbEmail").value.trim(), password: $("#sbPass").value }) });
   if (!r.ok) { toast("Λάθος email ή κωδικός", 4000); return; }
   const j = await r.json(); ls.set(SBKEY, { access: j.access_token, refresh: j.refresh_token, exp: Date.now() + j.expires_in * 1000, email: j.user?.email });
-  $("#sbPass").value = ""; $("#sbDlg").close(); radm = { tab: "pending", items: null }; selected = null; loadRoutesAdmin();
+  $("#sbPass").value = ""; $("#sbDlg").close(); (afterLogin || openRoutesAdm)(); afterLogin = null;
 });
 async function loadRoutesAdmin() {
   radm.items = null; render();
   try { radm.items = await sb(`routes?select=*&status=eq.${radm.tab}&order=created_at.desc&limit=300`); }
-  catch (e) { if (e.message === "login") { radm = null; render(); $("#sbDlg").showModal(); return; } radm.error = e.message; }
+  catch (e) { if (e.message === "login") { radm = null; render(); afterLogin = openRoutesAdm; $("#sbDlg").showModal(); return; } radm.error = e.message; }
   render();
 }
 function drawRoute(r) {
@@ -601,6 +623,86 @@ async function routesAdminClick(e) {
     if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; } loadRoutesAdmin();
   } catch (err) { toast(err.message === "login" ? "Η σύνδεση έληξε – συνδεθείτε ξανά" : "Σφάλμα: " + err.message, 4500); }
 }
+
+/* ---------- στατιστικά: προβολές, πλοηγήσεις, αφίξεις, QR – ανά ημέρα/μήνα, ανά σημείο ---------- */
+let stv = null;
+const KINDS = [["view", "Προβολές", "#0f3d5e"], ["nav", "Πλοηγήσεις", "#f08a24"], ["arrive", "Αφίξεις", "#2e7d32"], ["link", "Από QR/σύνδεσμο", "#7a3fb0"]];
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const MON = ["Ιαν", "Φεβ", "Μαρ", "Απρ", "Μάι", "Ιούν", "Ιούλ", "Αύγ", "Σεπ", "Οκτ", "Νοέ", "Δεκ"];
+function statsRange(period) {
+  const to = new Date(); let from = new Date();
+  if (period === "12m") { from = new Date(to.getFullYear(), to.getMonth() - 11, 1); }
+  else from.setDate(to.getDate() - (period === "7d" ? 6 : 29));
+  return { from, to };
+}
+$("#statsBtn").addEventListener("click", () => {
+  if (!data.settings.routesUrl || !data.settings.routesKey) { toast("Βάλτε πρώτα URL και publishable key του Supabase στις Ρυθμίσεις", 5000); return; }
+  if (!ls.get(SBKEY)) { afterLogin = openStats; $("#sbDlg").showModal(); return; }
+  openStats();
+});
+function openStats() { radm = null; selected = null; stv = { period: "30d", place: "", rows: null }; loadStats(); if (drawer.closed) drawer.open(); }
+async function loadStats() {
+  stv.rows = null; stv.error = null; render();
+  const { from, to } = statsRange(stv.period), fn = stv.period === "12m" ? "stats_monthly" : "stats_daily";
+  try { stv.rows = await sb(`rpc/${fn}`, { method: "POST", body: JSON.stringify({ p_from: ymd(from), p_to: ymd(to) }) }); }
+  catch (e) {
+    if (e.message === "login") { stv = null; render(); afterLogin = openStats; $("#sbDlg").showModal(); return; }
+    stv.error = e.message === "HTTP 404" ? "Δεν βρέθηκε η συνάρτηση στατιστικών – τρέξτε το supabase-stats.sql στο Supabase." : e.message;
+  }
+  render();
+}
+function renderStats() {
+  const v = stv, name = id => (data.places.find(p => p.id === id) || {}).name || id;
+  const chip = (k, l) => `<button class="chip${v.period === k ? " on" : ""}" data-per="${k}" style="border:1px solid var(--line)">${l}</button>`;
+  let body;
+  if (v.error) body = `<p class="empty">${esc(v.error)}</p>`;
+  else if (!v.rows) body = `<p class="empty">Φόρτωση…</p>`;
+  else {
+    const rows = v.rows.filter(r => !v.place || r.place_id === v.place);
+    const tot = k => rows.filter(r => r.kind === k).reduce((a, r) => a + Number(r.n), 0);
+    /* σειρά ημερών ή μηνών */
+    const { from, to } = statsRange(v.period), keys = [];
+    if (v.period === "12m") for (let i = 0; i < 12; i++) { const d = new Date(from.getFullYear(), from.getMonth() + i, 1); keys.push([ymd(d), MON[d.getMonth()] + (d.getMonth() === 0 || i === 0 ? " " + String(d.getFullYear()).slice(2) : "")]); }
+    else for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) keys.push([ymd(d), String(d.getDate())]);
+    const per = (k, kind) => rows.filter(r => String(r.day || r.month).slice(0, 10) === k && r.kind === kind).reduce((a, r) => a + Number(r.n), 0);
+    const series = keys.map(([k, l]) => ({ k, l, v: per(k, "view"), n: per(k, "nav") }));
+    const max = Math.max(1, ...series.map(x => x.v));
+    const every = series.length > 14 ? 5 : 1;
+    const chart = `<div class="bars" role="img" aria-label="Προβολές και πλοηγήσεις ανά ${v.period === "12m" ? "μήνα" : "ημέρα"}">${series.map((x, i) =>
+      `<div class="bar" title="${x.k}: ${x.v} προβολές, ${x.n} πλοηγήσεις"><div class="bv" style="height:${x.v / max * 100}%"><div class="bn" style="height:${x.v ? Math.min(100, x.n / x.v * 100) : 0}%"></div></div>
+       <span class="bl">${i % every === 0 || i === series.length - 1 ? esc(x.l) : ""}</span></div>`).join("")}</div>
+      <div class="legend"><span><i style="background:#0f3d5e"></i>Προβολές</span><span><i style="background:#f08a24"></i>Πλοηγήσεις</span></div>`;
+    /* ανά σημείο */
+    const byPlace = {};
+    for (const r of v.rows) { const o = byPlace[r.place_id] ||= { view: 0, nav: 0, arrive: 0, link: 0 }; o[r.kind] = (o[r.kind] || 0) + Number(r.n); }
+    const list = Object.entries(byPlace).sort((a, b) => b[1].view - a[1].view || b[1].nav - a[1].nav);
+    const table = list.length ? `<table class="stbl"><thead><tr><th>Σημείο</th><th>Προβ.</th><th>Πλοηγ.</th><th>Αφίξ.</th><th>QR</th></tr></thead><tbody>${list.map(([id, o]) =>
+      `<tr data-pl="${esc(id)}" class="${v.place === id ? "on" : ""}"><td>${esc(name(id))}</td><td>${o.view}</td><td>${o.nav}</td><td>${o.arrive}</td><td>${o.link}</td></tr>`).join("")}</tbody></table>` : `<p class="empty">Δεν υπάρχουν ακόμη καταγραφές για αυτή την περίοδο.</p>`;
+    body = `<div class="tiles">${KINDS.map(([k, l, c]) => `<div class="tile"><b style="color:${c}">${tot(k)}</b><span>${l}</span></div>`).join("")}</div>
+      <h3 class="sth">${v.place ? esc(name(v.place)) : "Όλα τα σημεία"} · ${v.period === "12m" ? "ανά μήνα" : "ανά ημέρα"}</h3>${chart}
+      <h3 class="sth">Ανά σημείο <small>(πατήστε για φιλτράρισμα)</small></h3>${table}
+      <div class="btns"><button class="btn" data-act="csv">⬇ Εξαγωγή CSV</button><button class="btn" data-act="reload">↻ Ανανέωση</button></div>
+      <p class="small-note">Μία προβολή μετρά μία φορά ανά σημείο ανά επίσκεψη. «Αφίξεις» = όσοι έφτασαν με την πλοήγηση. Οι συσκευές όπου έχει γίνει σύνδεση διαχειριστή δεν μετρούν. Δεν καταγράφεται κανένα προσωπικό στοιχείο.</p>`;
+  }
+  $("#sheet").innerHTML = `<div class="card"><button class="back" data-act="close">← Πίσω στα σημεία</button><h2>📊 Στατιστικά</h2>
+    <div class="chips" style="padding-left:0">${chip("7d", "7 ημέρες")}${chip("30d", "30 ημέρες")}${chip("12m", "12 μήνες")}</div>
+    <label for="stPlace" class="sr">Σημείο</label><select id="stPlace" class="stsel"><option value="">Όλα τα σημεία</option>${data.places.slice().sort((a, b) => a.name.localeCompare(b.name, "el", { numeric: true }))
+      .map(p => `<option value="${esc(p.id)}"${v.place === p.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>${body}</div>`;
+}
+function statsClick(e) {
+  const per = e.target.closest("[data-per]"); if (per) { stv.period = per.dataset.per; return loadStats(); }
+  const tr = e.target.closest("tr[data-pl]"); if (tr) { stv.place = stv.place === tr.dataset.pl ? "" : tr.dataset.pl; render(); $("#sheet").scrollTop = 0; return; }
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  if (b.dataset.act === "close") { stv = null; return refresh(); }
+  if (b.dataset.act === "reload") return loadStats();
+  if (b.dataset.act === "csv") {
+    const name = id => (data.places.find(p => p.id === id) || {}).name || id;
+    const lines = [["ημερομηνία", "σημείο", "είδος", "πλήθος"].join(";"), ...(stv.rows || []).map(r => [String(r.day || r.month).slice(0, 10), '"' + name(r.place_id).replace(/"/g, '""') + '"', (KINDS.find(k => k[0] === r.kind) || [r.kind, r.kind])[1], r.n].join(";"))];
+    const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `statistika-${stv.period}-${ymd(new Date())}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  }
+}
+$("#sheet").addEventListener("change", e => { if (stv && e.target.id === "stPlace") { stv.place = e.target.value; render(); } });
 
 /* ---------- εκκίνηση ---------- */
 async function start() {

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612100654">
+<link rel="stylesheet" href="style.css?v=202612100710">
 </head>
 <body>
 <div id="map"></div>
@@ -75,11 +75,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="common.js?v=202612100654"></script>
+<script src="common.js?v=202612100710"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
-        icon, tipOffset, meIcon, Heading, Voice, Wake, A11y, qrSvg, qrPng, pathLength, simplify, routesApi, ls, mapLinks, sheetDrag, ARRIVE_M, NEAR_M } = CM;
+        icon, tipOffset, meIcon, Heading, Voice, Wake, A11y, qrSvg, qrPng, pathLength, simplify, routesApi, statsApi, ls, mapLinks, sheetDrag, ARRIVE_M, NEAR_M } = CM;
 applyI18n();
 
 let data, map, layer, places = [], filter = "all", selected = null;
@@ -249,6 +249,7 @@ function refresh() { drawChips(); drawMarkers(); render(); drawLine(); }
 function select(id, pan) {
   selected = places.find(p => p.id === id) || null;
   if (selected && drawer.closed) drawer.open();      // ανοίγει το συρτάρι για να φανεί η κάρτα
+  if (selected) stats.track(selected.id, "view");
   if (selected) {
     history.replaceState(null, "", location.pathname + location.search + "#" + encodeURIComponent(selected.id));
     if (pan && !followCenter) map.flyTo([selected.lat, selected.lng], Math.max(map.getZoom(), 19), { duration: .6 });
@@ -260,6 +261,8 @@ function select(id, pan) {
   routesView = null; clearRoute();
   drawMarkers(); render(); drawLine(); $("#sheet").scrollTop = 0;
 }
+
+let stats = { track() {} };
 
 /* ---------- καταγραφή διαδρομής ---------- */
 let api = null, rec = null;
@@ -380,7 +383,7 @@ function announce() {
   const s = navState(selected), now = Date.now();
   if (s.k !== lastK) {
     if (s.k === "near") A11y.buzz(150);
-    if (s.k === "arrived") A11y.buzz([250, 120, 250]);
+    if (s.k === "arrived") { A11y.buzz([250, 120, 250]); stats.track(selected.id, "arrive"); }
     lastK = s.k;
   }
   const txt = s.k === "arrived" ? t("arrived") + " " + f(selected, "name") : s.k === "near" ? t("nearHere") + ", " + fmt(s.d) : fmt(s.d) + ", " + s.instr;
@@ -472,6 +475,7 @@ async function setFollow(on) {
 async function startNav() {
   Voice.unlock();                       // μέσα στο πάτημα: ξεκλειδώνει τη φωνή στο iPhone
   navOn = true; fitted = false; resetGuide(); lastK = ""; Wake.on();
+  stats.track(selected.id, "nav");
   startWatch(); render(); if (me) guide();
   await setFollow(true);
 }
@@ -604,6 +608,7 @@ document.addEventListener("visibilitychange", async () => {
   data = await loadPublic();
   places = data.places;
   api = routesApi(data.settings);
+  stats = statsApi(data.settings);
   const title = f(data.settings, "name"); document.title = title; $("#orgName").textContent = title;
   map = makeMap(data.settings);
   layer = L.layerGroup().addTo(map);
@@ -611,7 +616,7 @@ document.addEventListener("visibilitychange", async () => {
   map.on("zoomend", drawMarkers);
   refresh();
   const h = decodeURIComponent(location.hash.slice(1));
-  if (h && places.some(p => p.id === h)) { select(h, false); map.setView([selected.lat, selected.lng], 19); }
+  if (h && places.some(p => p.id === h)) { stats.track(h, "link"); select(h, false); map.setView([selected.lat, selected.lng], 19); }
   else if (places.length > 1 && !data.settings.fixedView) map.fitBounds(L.latLngBounds(places.map(p => [p.lat, p.lng])).pad(.15), { maxZoom: 19 });
 })();
 }

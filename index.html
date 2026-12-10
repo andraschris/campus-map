@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612101244">
+<link rel="stylesheet" href="style.css?v=202612101256">
 </head>
 <body>
 <div id="map"></div>
@@ -93,7 +93,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="common.js?v=202612101244"></script>
+<script src="common.js?v=202612101256"></script>
 <script>
 {
 const { CATS, t, tf, f, catLabel, setLang, applyI18n, $, esc, toast, dist, bearing, compass, turn, fmt, norm, Smoother, loadPublic, makeMap,
@@ -434,14 +434,16 @@ function renderCard() {
     <button class="back" id="backBtn"><span class="arr" aria-hidden="true">←</span>${t("back")}</button>${recBlock(p)}${navBlock(p, s)}${close ? photoBlock(p, true) : ""}
     <div class="cat" style="color:${c.c}">${esc(catLabel(p.cat))}</div>
     <h2>${esc(f(p, "name"))}</h2>
+    <div class="btns topbtns">
+      <button class="btn main wide" id="goBtn">${navOn ? t("stop") : t("go")}</button>
+      ${Voice.supported ? `<button class="btn wide" id="voiceBtn" aria-pressed="${Voice.enabled}">${Voice.enabled ? "🔊" : "🔇"} ${t("voiceGuide")}: ${Voice.enabled ? t("on") : t("off")}</button>` : ""}
+    </div>
     ${navOn ? "" : floorBadge(p, false)}
     ${f(p, "hours") ? `<div class="meta">${t("hours")}: ${esc(f(p, "hours"))}</div>` : ""}
     ${navOn ? "" : nowBlock(p) + openLine(p)}
     ${accBlock(p)}
     ${f(p, "desc") ? `<p>${esc(f(p, "desc"))}</p>` : ""}
     <div class="btns">
-      <button class="btn main wide" id="goBtn">${navOn ? t("stop") : t("go")}</button>
-      ${Voice.supported ? `<button class="btn wide" id="voiceBtn" aria-pressed="${Voice.enabled}">${Voice.enabled ? "🔊" : "🔇"} ${t("voiceGuide")}: ${Voice.enabled ? t("on") : t("off")}</button>` : ""}
       <a class="btn dark wide" href="${L2.native}" target="_blank" rel="noopener">${t("openIn")} ${esc(L2.nativeLabel)}</a>
       ${L2.nativeIsGoogle ? `<a class="btn" href="${L2.apple}" target="_blank" rel="noopener">${t("appleMaps")}</a>` : `<a class="btn" href="${L2.google}" target="_blank" rel="noopener">Google Maps</a>`}
       <a class="btn" href="${L2.waze}" target="_blank" rel="noopener">Waze</a>

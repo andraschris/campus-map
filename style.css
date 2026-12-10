@@ -294,3 +294,5 @@ html.is-offline .offbar{display:block}
 .fbfoot{padding:14px 0 4px}
 .fbask{display:block;width:100%;border:1px dashed #f5a623;background:#fff8ec;color:#8a4b00;border-radius:12px;padding:10px;font-weight:800;margin:2px 0 8px;cursor:pointer;min-height:44px}
 html.a-contrast .star.on{color:#b35c00}
+
+.btns.topbtns{margin:6px 0 12px}
